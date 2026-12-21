@@ -1,0 +1,33 @@
+// 画面の切り替え(ルーティング)
+//
+// URL ごとに、どの画面を表示するかを決める。
+//   /                   → ホーム
+//   /recipients         → 送金宛先一覧
+//   /transfer/u2        → 送金画面(u2 は宛先のユーザ ID)
+//   /complete           → 送金完了
+//
+// 画面を移動するときは、部品の中で useNavigate() を使う。
+//   const navigate = useNavigate();
+//   navigate('/transfer/u2');
+//
+// ⚠️ 全員が使う共通ファイル。新しい画面を足すときは、チームに一言伝えてから
+//    <Route> を 1 行追加する。
+
+import { Routes, Route, Navigate } from 'react-router';
+import Home from './screens/Home.jsx';
+import Recipients from './screens/Recipients.jsx';
+import Transfer from './screens/Transfer.jsx';
+import Complete from './screens/Complete.jsx';
+
+export default function App() {
+  return (
+    <Routes>
+      <Route path="/" element={<Home />} />
+      <Route path="/recipients" element={<Recipients />} />
+      <Route path="/transfer/:userId" element={<Transfer />} />
+      <Route path="/complete" element={<Complete />} />
+      {/* 知らない URL はホームに戻す */}
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  );
+}

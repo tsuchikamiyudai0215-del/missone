@@ -1,4 +1,35 @@
-/* アプリ全体の見た目。画面ごとの見た目は、なるべく各画面のクラス名で書く */
+/* アプリ全体の見た目 ⚠️ 共通ファイル */
+
+/*
+ * 共通の色・余白・文字の大きさ
+ * 部品の CSS では、色のコードを直接書かずに var(--color-main) のように使う。
+ * 足りない値が欲しくなったら、チームに伝えてからここに追加する。
+ */
+:root {
+  /* 色 */
+  --color-main: #1971c2;       /* ボタンなど、押せるもの・目立たせたいもの */
+  --color-main-dark: #1864ab;  /* ボタンを押したとき・マウスを乗せたとき */
+  --color-text: #212529;       /* 普通の文字 */
+  --color-sub-text: #6c757d;   /* 補足の文字(ラベルなど) */
+  --color-bg: #ffffff;         /* 画面の背景 */
+  --color-bg-card: #f1f3f5;    /* カードの背景 */
+  --color-border: #dee2e6;     /* 枠線 */
+  --color-error: #e03131;      /* エラーメッセージ */
+
+  /* 余白 */
+  --space-s: 8px;
+  --space: 16px;
+  --space-l: 24px;
+
+  /* 角の丸み */
+  --radius: 12px;
+
+  /* 文字の大きさ */
+  --font-s: 12px;
+  --font-m: 14px;
+  --font-l: 16px;
+  --font-xl: 28px;
+}
 
 * {
   box-sizing: border-box;
@@ -6,9 +37,10 @@
 
 body {
   margin: 0;
-  background: #e9ecef;
+  background: #e9ecef; /* スマホの幅の外側 */
   font-family: system-ui, -apple-system, 'Hiragino Sans', 'Yu Gothic UI', sans-serif;
-  color: #212529;
+  font-size: var(--font-l);
+  color: var(--color-text);
 }
 
 /* パソコンで見てもスマホの幅で表示する */
@@ -16,23 +48,26 @@ body {
   max-width: 430px;
   min-height: 100vh;
   margin: 0 auto;
-  background: #ffffff;
+  background: var(--color-bg);
 }
 
 .screen {
-  padding: 24px 16px;
+  padding: var(--space-l) var(--space);
 }
 
 .screen h1 {
-  margin: 0 0 16px;
+  margin: 0 0 var(--space);
   font-size: 20px;
 }
 
-/* 未実装の場所の目印。実装したら消す */
+/* 未実装の場所の目印(components/Todo.jsx) */
 .todo {
+  margin: 12px 0;
   padding: 12px;
   border: 2px dashed #adb5bd;
   border-radius: 8px;
-  color: #6c757d;
-  font-size: 14px;
+  color: var(--color-sub-text);
+  font-size: var(--font-m);
 }
+
+/* 部品ごとの見た目は、ここではなく components/部品名.css に書く */
