@@ -81,7 +81,138 @@ main          … 完成したステップだけが入る(常に動く状態)
 - 全員で使うもの(⚠️ 共通と書いてあるファイル、ユーザーデータの形)を変えるときは、先にチームに伝える
 - コンフリクトが起きたら、一人で悩まずにチームで相談する
 
-## 6. 役割と進め方
+## 6. 見た目のルール(HTML・CSS)
+
+4人がバラバラに作っても、1つのアプリに見えるようにするためのルール。
+
+### 色・余白・角の丸みは共通の変数を使う
+
+`src/style.css` の `:root` に用意した変数を使う。色のコード(`#1971c2` など)を部品の CSS に直接書かない。
+
+```css
+.balance-card {
+  padding: var(--space);
+  border-radius: var(--radius);
+  background: var(--color-bg-card);
+}
+```
+
+| 変数 | 用途 |
+|---|---|
+| `--color-main` | ボタンなど、押せるもの・目立たせたいもの |
+| `--color-text` / `--color-sub-text` | 普通の文字 / 補足の文字(ラベルなど) |
+| `--color-bg` / `--color-bg-card` | 画面の背景 / カードの背景 |
+| `--color-border` | 枠線 |
+| `--color-error` | エラーメッセージ |
+| `--space-s` / `--space` / `--space-l` | 余白(小 8px・中 16px・大 24px) |
+| `--radius` | 角の丸み |
+| `--font-s` / `--font-m` / `--font-l` / `--font-xl` | 文字の大きさ(12・14・16・28px) |
+
+足りない色や値が欲しくなったら、チームに伝えてから `:root` に追加する。
+
+### 使うタグ
+
+| 用途 | 使うタグ | 使わないもの |
+|---|---|---|
+| 押せるもの(画面の移動、送金など) | `<button type="button">` | `<div onClick>` |
+| 部品のまとまり | `<section>` | なんでも `<div>` |
+| 見出し | 画面のタイトルは `<h1>`、部品の見出しは `<h2>` | 文字を大きくしただけの `<p>` |
+| 金額の入力 | `<label>` と `<input type="number" min="0">` | ラベルのない入力欄 |
+| 画像 | `<img src="..." alt="山田 太郎のアイコン">` | `alt` のない画像 |
+
+### 書き方
+
+- `style={{ ... }}` で直接スタイルを書かない。部品の CSS ファイルに書く
+- 部品の一番外側は 1 つのタグで囲み、クラス名は部品名にする(例: `<section className="balance-card">`)
+- 画面に出す文字は日本語、ファイル名・クラス名・変数名は英語
+- PR を出す前に、Chrome のスマホ表示(幅 375px くらい)ではみ出していないか確認する
+
+## 7. 部品をつなぐルール(データと操作の受け渡し)
+
+### データは「画面が持って、部品に渡す」
+
+```
+画面(screens/)    … データを取ってくる・状態(state)を持つ
+    │ props で渡す ↓        ↑ onXxx で知らせる
+部品(components/) … 受け取って表示するだけ。押されたら画面に知らせる
+```
+
+- `useUsers()` でデータを取るのは**画面だけ**。部品は props で受け取る
+- 部品どうしは直接やり取りしない。必ず画面を経由する
+- 例外:画面の移動だけをするボタンは、部品の中で `useNavigate()` を使ってよい
+
+```jsx
+// 画面(Transfer.jsx)
+const [amount, setAmount] = useState('');
+
+<TransferLimit balance={currentUser.balance} />
+<AmountInput value={amount} onChange={setAmount} error={error} />
+<TransferButton disabled={!canTransfer} onClick={handleTransfer} />
+```
+
+```jsx
+// 部品(AmountInput.jsx)… 受け取ったものを表示し、入力されたら onChange を呼ぶだけ
+export default function AmountInput({ value, onChange, error }) {
+  return (
+    <section className="amount-input">
+      <label>
+        送金金額
+        <input type="number" min="0" value={value} onChange={(e) => onChange(e.target.value)} />
+      </label>
+      {error && <p className="amount-input-error">{error}</p>}
+    </section>
+  );
+}
+```
+
+### props の名前
+
+| 種類 | 名前の付け方 | 例 |
+|---|---|---|
+| 表示するデータ | 名詞 | `user`, `amount`, `balance` |
+| 何かが起きたときに呼ぶ関数 | `on` + 動詞 | `onChange`, `onClick`, `onSelect` |
+| 押せない状態 | `disabled` | `disabled={true}` |
+| エラーの文字 | `error` | `error="残高が足りません"` |
+
+### データを変えるのは store の関数だけ
+
+- 残高を増減するときは、`src/store/UsersContext.jsx` に用意した関数(例: `transfer(toUserId, amount)`)を使う
+- 部品や画面で `user.balance = ...` のように直接書き換えない(画面が更新されなくなる)
+
+### 金額のチェックは共通の関数で
+
+- 金額のチェック(1 円以上・残高以下の整数か)は `src/utils.js` の `validateAmount()` にまとめる
+- 入力欄の値は文字列なので、数値への変換もこの関数の中で行う。各自がバラバラに書かない
+
+### 画面の移動とデータの受け渡し
+
+- URL は `App.jsx` に書いてあるものだけを使う
+- 次の画面に渡すのは **ID だけ**(例: `/transfer/u2`)。ユーザのデータは、移動先の画面で `getUserById()` を使って取り直す
+- 送金結果のような一時的な情報は `navigate('/complete', { state: { ... } })` で渡す
+
+### 作り始める前に「部品の名前と props」を決める
+
+分担する前に、チームで次のような表を作って合意する(Miro や PR の本文に書く)。
+決めておけば、他の人の部品が未完成でも、自分の部品だけを先に作れる。
+
+| 部品 | 受け取る props | 担当 |
+|---|---|---|
+| `RecipientHeader` | `user` | |
+| `TransferLimit` | `balance` | |
+| `AmountInput` | `value`, `onChange`, `error` | |
+| `TransferButton` | `disabled`, `onClick` | |
+
+### データの形を先に決める
+
+新しいデータ(送金履歴・請求など)を増やすときは、項目名を先にチームで決めて `src/data/` に書く。
+
+| データ | 項目の例 |
+|---|---|
+| ユーザ(あり) | `id`, `name`, `accountNumber`, `balance`, `icon` |
+| 送金履歴(ステップ5〜6で検討) | `id`, `fromUserId`, `toUserId`, `amount`, `message`, `createdAt` |
+| 請求(ステップ7〜9で検討) | `id`, `requesterId`, `amount`, `message`, `createdAt`, `paidUserIds` |
+
+## 8. 役割と進め方
 
 - 課題はステップ1〜12。**全部終わらなくてよい**。楽しめるか・経験を積みたいかを基準に進める
 - 一気に複数ステップを進めても、UI だけ先に作って機能を後から足してもよい
@@ -89,7 +220,7 @@ main          … 完成したステップだけが入る(常に動く状態)
 - **チェックポイント**:ステップ6・8の後に、メンターへ実装を説明する。自分の担当以外の部分も理解できるよう、チーム内で共有する
 - 詰まったら模範解答を見てよいが、まずは試行錯誤する
 
-## 7. 最終発表の準備
+## 9. 最終発表の準備
 
 発表は 5分 + 質疑 3分で、次の5項目を話します。
 
@@ -101,21 +232,21 @@ main          … 完成したステップだけが入る(常に動く状態)
 
 **1・2・4・5 は、開発しながら Miro にメモしておく。**
 
-## 8. 使ってよいもの
+## 10. 使ってよいもの
 
 - CSS フレームワーク(Tailwind など)、Redux Toolkit などのライブラリ
 - ChatGPT などの AI サービス
 - ネイティブアプリでなく、スマホ風の Web アプリで作ってよい
   - Chrome のデベロッパーツールで、スマホ表示に切り替えて確認する
 
-## 9. 送金アプリとして気をつけること
+## 11. 送金アプリとして気をつけること
 
 - 扱う「お金」はアプリ内の仮のポイント。実際のお金は扱わない
 - 金額は整数(円単位)で扱う。小数(`0.1 + 0.2` など)は使わない
 - 送金の前に「残高が足りるか」「金額が 0 より大きいか」を必ずチェックする
 - データの保存(DB)は必須ではない。最初は画面側のデータだけで作り、ステップ9で DB を入れるときに、残高の計算をサーバー側に移すか検討する
 
-## 10. 環境を揃える
+## 12. 環境を揃える
 
 - Node.js のバージョンは `.nvmrc` に合わせる
 - エディタは VS Code 推奨。インデントなどは `.editorconfig` に従う
