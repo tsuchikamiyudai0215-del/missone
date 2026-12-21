@@ -1,5 +1,0 @@
-// ユーザー名を設定
-const userName = "サンプル 氏名";
-
-// HTMLにユーザー名を表示
-document.getElementById("userName").textContent = userName;
