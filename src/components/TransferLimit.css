@@ -1,0 +1,21 @@
+.transfer-limit {
+  padding: var(--space);
+  background: var(--color-bg-card);
+  border-radius: var(--radius);
+}
+
+.transfer-limit h2 {
+  margin: 0 0 var(--space-s);
+  font-size: var(--font-m);
+  font-weight: normal;
+  color: var(--color-sub-text);
+}
+
+.transfer-limit p {
+  margin: 0;
+  text-align: right;
+  font-size: var(--font-xl);
+  font-weight: bold;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
