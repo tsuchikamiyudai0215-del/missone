@@ -1,0 +1,38 @@
+/* アプリ全体の見た目。画面ごとの見た目は、なるべく各画面のクラス名で書く */
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: #e9ecef;
+  font-family: system-ui, -apple-system, 'Hiragino Sans', 'Yu Gothic UI', sans-serif;
+  color: #212529;
+}
+
+/* パソコンで見てもスマホの幅で表示する */
+#app {
+  max-width: 430px;
+  min-height: 100vh;
+  margin: 0 auto;
+  background: #ffffff;
+}
+
+.screen {
+  padding: 24px 16px;
+}
+
+.screen h1 {
+  margin: 0 0 16px;
+  font-size: 20px;
+}
+
+/* 未実装の場所の目印。実装したら消す */
+.todo {
+  padding: 12px;
+  border: 2px dashed #adb5bd;
+  border-radius: 8px;
+  color: #6c757d;
+  font-size: 14px;
+}
