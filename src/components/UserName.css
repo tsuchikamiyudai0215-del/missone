@@ -1,0 +1,21 @@
+/* ③ ユーザ名。クラス名は部品の名前(user-name)で始める */
+
+.user-name {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* ラベル */
+.user-name-label {
+  font-size: 11px;
+  color: var(--color-sub-text);
+  letter-spacing: 1px;
+}
+
+/* ユーザー名 */
+.user-name-text {
+  font-size: 18px;
+  font-weight: bold;
+  color: var(--color-text);
+}

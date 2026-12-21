@@ -1,0 +1,9 @@
+/* ホーム画面のレイアウト(部品の並べ方)。部品の中の見た目は各部品の CSS に書く */
+
+/* ① アイコンと ③ 名前を横に並べる */
+.home-profile {
+  display: flex;
+  align-items: center;
+  gap: var(--space);
+  margin-bottom: var(--space);
+}

@@ -12,6 +12,7 @@ import AccountNumber from '../components/AccountNumber.jsx';
 import UserName from '../components/UserName.jsx';
 import BalanceCard from '../components/BalanceCard.jsx';
 import Todo from '../components/Todo.jsx';
+import './Home.css';
 
 export default function Home() {
   const { currentUser } = useUsers();
@@ -19,9 +20,14 @@ export default function Home() {
   return (
     <main className="screen home">
       <h1>ホーム</h1>
-      <UserIcon user={currentUser} />
+
+      {/* ① アイコンと ③ 名前を横に並べる */}
+      <div className="home-profile">
+        <UserIcon user={currentUser} />
+        <UserName user={currentUser} />
+      </div>
+
       <AccountNumber user={currentUser} />
-      <UserName user={currentUser} />
       <BalanceCard user={currentUser} />
       <Todo>ステップ2:送金ボタン</Todo>
     </main>

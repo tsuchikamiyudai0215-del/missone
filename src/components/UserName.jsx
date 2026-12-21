@@ -1,12 +1,15 @@
 // ③ ユーザ名(ステップ1)
 //
 // 使い方: <UserName user={currentUser} />
-//
-// TODO(ステップ1): user.name を表示する
-//   - 見た目は UserName.css を作って書く(BalanceCard を参考に。色や余白は style.css の共通の変数を使う)
+// ホーム画面では、① アイコン(UserIcon)の横に並べている(Home.jsx)。
 
-import Todo from './Todo.jsx';
+import './UserName.css';
 
 export default function UserName({ user }) {
-  return <Todo>③ ユーザ名</Todo>;
+  return (
+    <div className="user-name">
+      <span className="user-name-label">USER NAME</span>
+      <span className="user-name-text">{user?.name || 'ユーザー名未設定'}</span>
+    </div>
+  );
 }
