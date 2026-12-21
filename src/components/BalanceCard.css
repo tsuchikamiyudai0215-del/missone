@@ -1,0 +1,20 @@
+/* ④ 預金残高。クラス名は部品の名前(balance-card)で始める */
+
+.balance-card {
+  margin: 16px 0;
+  padding: 16px;
+  border-radius: 12px;
+  background: #f1f3f5;
+}
+
+.balance-card-label {
+  margin: 0;
+  font-size: 14px;
+  color: #6c757d;
+}
+
+.balance-card-amount {
+  margin: 4px 0 0;
+  font-size: 28px;
+  font-weight: bold;
+}
