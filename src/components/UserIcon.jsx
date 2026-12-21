@@ -1,14 +1,38 @@
 // ① ユーザアイコン(ステップ1)
 //
 // 使い方: <UserIcon user={currentUser} />
-// ステップ3の送金宛先一覧でも使い回せるように作る。
-//
-// TODO(ステップ1): user.icon の画像を表示する
-//   - 画像がない(user.icon が空)ときは、名前の頭文字などを表示する
-//   - 見た目は UserIcon.css を作って書く(BalanceCard を参考に。色や余白は style.css の共通の変数を使う)
+// サイズを変えたいとき(送金宛先一覧など): <UserIcon user={user} size="sm" />
 
-import Todo from './Todo.jsx';
+import { useState } from 'react';
+import './UserIcon.css';
 
-export default function UserIcon({ user }) {
-  return <Todo>① ユーザアイコン</Todo>;
+export default function UserIcon({ user, size = 'md' }) {
+  const [failedSrc, setFailedSrc] = useState(null);
+
+  const name = user?.name?.trim() || '';
+  const initial = name ? name.charAt(0) : '?';
+  const showImage = Boolean(user?.icon) && failedSrc !== user.icon;
+  const className = size === 'md' ? 'user-icon' : `user-icon user-icon-${size}`;
+
+  return (
+    <span className={className}>
+      {showImage ? (
+        <img
+          className="user-icon-image"
+          src={user.icon}
+          alt={`${name || 'ユーザ'}のアイコン`}
+          onError={() => setFailedSrc(user.icon)}
+        />
+      ) : (
+        <span
+          className="user-icon-initial"
+          role="img"
+          aria-label={`${name || 'ユーザ'}のアイコン`}
+        >
+          {initial}
+        </span>
+      )}
+    </span>
+  );
 }
+

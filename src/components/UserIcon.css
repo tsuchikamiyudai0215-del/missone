@@ -1,0 +1,42 @@
+/* ① ユーザアイコン。クラス名は部品の名前(user-icon)で始める。
+   色・余白・文字の大きさは style.css の共通の変数を使う */
+
+.user-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  overflow: hidden;
+  flex-shrink: 0;
+  border: 1px solid var(--color-border);
+  background: var(--color-main);
+  color: var(--color-bg);
+  font-size: var(--font-xl);
+  font-weight: bold;
+  user-select: none;
+}
+
+.user-icon-sm {
+  width: 40px;
+  height: 40px;
+  font-size: var(--font-l);
+}
+
+.user-icon-lg {
+  width: 72px;
+  height: 72px;
+  font-size: var(--font-xl);
+}
+
+.user-icon-image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.user-icon-initial {
+  line-height: 1;
+}
