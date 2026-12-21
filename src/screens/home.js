@@ -13,10 +13,19 @@ import { navigate } from '../router.js';
 import { formatYen, escapeHtml } from '../utils.js';
 
 export function renderHome(app) {
+  const user = getCurrentUser();
+
   app.innerHTML = `
     <main class="screen home">
       <h1>ホーム</h1>
       <p class="todo">ステップ1:ここにユーザ情報を表示する</p>
+
+      <!-- ④ 預金残高 -->
+      <section class="home-balance">
+        <p class="home-balance-label">預金残高</p>
+        <p class="home-balance-amount">${formatYen(user.balance)}</p>
+      </section>
+
       <p class="todo">ステップ2:ここに送金ボタンを置く</p>
     </main>
   `;
