@@ -47,31 +47,40 @@ npm run dev
 
 | 役割 | 技術 |
 |---|---|
-| 画面(フロント) | JavaScript(フレームワークなし)+ [Vite](https://vite.dev/) |
+| 画面(フロント) | JavaScript + [React](https://react.dev/) + [React Router](https://reactrouter.com/) + [Vite](https://vite.dev/) |
 | サーバー(バック) | なし(必要になったら `server/` に Node.js で追加) |
 | DB | なし(ステップ9で検討) |
 
 ```
 missone/
-├── index.html            … 土台の HTML(基本触らない)
-├── public/provided/      … 提供画像の置き場(Git に上がらない)
+├── index.html                … 土台の HTML(基本触らない)
+├── vite.config.js            … Vite の設定(基本触らない)
+├── public/provided/          … 提供画像の置き場(Git に上がらない)
 └── src/
-    ├── main.js           … 入り口(基本触らない)
-    ├── router.js         … 画面の切り替え      ⚠️ 共通
-    ├── store.js          … データの読み書き     ⚠️ 共通
-    ├── utils.js          … 便利な関数          ⚠️ 共通
-    ├── style.css         … 全体の見た目        ⚠️ 共通
-    ├── data/users.js     … ユーザの初期データ   ⚠️ 共通
-    └── screens/          … 画面ごとのファイル(ここを分担する)
-        ├── home.js           ホーム(ステップ1・2)
-        ├── recipients.js     送金宛先一覧(ステップ3・4)
-        ├── transfer.js       送金(ステップ4・5・6)
-        └── complete.js       送金完了(ステップ5)
+    ├── main.jsx              … 入り口(基本触らない)
+    ├── App.jsx               … 画面の切り替え(URL と画面の対応)⚠️ 共通
+    ├── store/UsersContext.jsx … データの置き場(useUsers)       ⚠️ 共通
+    ├── data/users.js         … ユーザの初期データ               ⚠️ 共通
+    ├── utils.js              … 便利な関数                       ⚠️ 共通
+    ├── style.css             … 全体の見た目                     ⚠️ 共通
+    ├── screens/              … 画面。部品を並べるだけ
+    │   ├── Home.jsx              ホーム(ステップ1・2)
+    │   ├── Recipients.jsx        送金宛先一覧(ステップ3・4)
+    │   ├── Transfer.jsx          送金(ステップ4・5・6)
+    │   └── Complete.jsx          送金完了(ステップ5)
+    └── components/           … 部品。1人1部品を担当する
+        ├── UserIcon.jsx          ① ユーザアイコン
+        ├── AccountNumber.jsx     ② 口座番号
+        ├── UserName.jsx          ③ ユーザ名
+        ├── BalanceCard.jsx       ④ 預金残高(お手本)
+        ├── BalanceCard.css          ④ の見た目
+        └── Todo.jsx              未実装の目印(点線の枠)
 ```
 
-- **画面のファイルは担当者だけが触る。** 各ファイルの先頭に、やることが `TODO(ステップN)` で書いてある
+- **1人1部品を担当し、自分の部品ファイルだけを触る。** やることは各ファイルの `TODO(ステップN)` に書いてある
+- 書き方は `BalanceCard.jsx` / `BalanceCard.css` をお手本にする
 - **⚠️ 共通のファイルを変えるときは、先にチームに伝える**
-- 画面の移動は `navigate('画面名')`、データの取得は `store.js` の関数を使う
+- 画面の移動は `useNavigate()`、データの取得は `useUsers()` を使う
 - 再読み込みすると、残高などのデータは初期値に戻る
 
 ## 開発ルール

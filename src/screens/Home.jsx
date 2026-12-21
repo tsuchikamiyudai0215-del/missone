@@ -1,0 +1,29 @@
+// ホーム画面(ステップ1・2)
+//
+// 画面のファイルは「部品を並べるだけ」にする。
+// 中身は components/ の各部品ファイルに書く(1人1部品を担当)。
+//
+// TODO(ステップ2): 送金宛先一覧へ移動するボタンの部品を作って、ここに置く
+//   ヒント: 部品の中で const navigate = useNavigate(); → navigate('/recipients')
+
+import { useUsers } from '../store/UsersContext.jsx';
+import UserIcon from '../components/UserIcon.jsx';
+import AccountNumber from '../components/AccountNumber.jsx';
+import UserName from '../components/UserName.jsx';
+import BalanceCard from '../components/BalanceCard.jsx';
+import Todo from '../components/Todo.jsx';
+
+export default function Home() {
+  const { currentUser } = useUsers();
+
+  return (
+    <main className="screen home">
+      <h1>ホーム</h1>
+      <UserIcon user={currentUser} />
+      <AccountNumber user={currentUser} />
+      <UserName user={currentUser} />
+      <BalanceCard user={currentUser} />
+      <Todo>ステップ2:送金ボタン</Todo>
+    </main>
+  );
+}

@@ -1,4 +1,4 @@
-/* アプリ全体の見た目。画面ごとの見た目は、なるべく各画面のクラス名で書く */
+/* アプリ全体の見た目 ⚠️ 共通ファイル */
 
 * {
   box-sizing: border-box;
@@ -28,8 +28,9 @@ body {
   font-size: 20px;
 }
 
-/* 未実装の場所の目印。実装したら消す */
+/* 未実装の場所の目印(components/Todo.jsx) */
 .todo {
+  margin: 12px 0;
   padding: 12px;
   border: 2px dashed #adb5bd;
   border-radius: 8px;
@@ -37,22 +38,4 @@ body {
   font-size: 14px;
 }
 
-/* ホーム:④ 預金残高 */
-.home-balance {
-  margin: 16px 0;
-  padding: 16px;
-  border-radius: 12px;
-  background: #f1f3f5;
-}
-
-.home-balance-label {
-  margin: 0;
-  font-size: 14px;
-  color: #6c757d;
-}
-
-.home-balance-amount {
-  margin: 4px 0 0;
-  font-size: 28px;
-  font-weight: bold;
-}
+/* 部品ごとの見た目は、ここではなく components/部品名.css に書く */
