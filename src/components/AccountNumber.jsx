@@ -3,6 +3,8 @@
 // 使い方: <AccountNumber user={currentUser} />
 //
 import './AccountNumber.css';
+// TODO(ステップ1): user.accountNumber を表示する
+//   - 見た目は AccountNumber.css を作って書く(BalanceCard を参考に。色や余白は style.css の共通の変数を使う)
 
 export default function AccountNumber({ user }) {
   // 先頭の0を残すため、口座番号は文字列のまま表示する。

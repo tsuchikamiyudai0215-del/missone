@@ -3,18 +3,22 @@
 // URL の /transfer/u2 の「u2」が宛先のユーザ ID。useParams() で取れる。
 //
 // 資料の分担例に合わせて、部品に分けて担当すると、ぶつからない。
-//   - 宛先のアイコン・氏名      … 例: components/RecipientHeader.jsx
-//   - 送金できる上限(= 自分の残高)… 例: components/TransferLimit.jsx
-//   - 金額の入力欄              … 例: components/AmountInput.jsx
-//   - 送金ボタン                … 例: components/TransferButton.jsx
+// 部品の名前と props は、作り始める前にチームで合意する(CONTRIBUTING.md の 7 章)。
+//   部品                                   受け取る props
+//   - 宛先のアイコン・氏名        RecipientHeader  user
+//   - 送金できる上限(= 自分の残高) TransferLimit    balance
+//   - 金額の入力欄                AmountInput      value, onChange, error
+//   - 送金ボタン                  TransferButton   disabled, onClick
 //
-// 入力された金額は、この画面で state として持ち、部品に渡す。
+// データは「この画面が持って、部品に渡す」。部品どうしは直接やり取りしない。
+//   const { currentUser, getUserById } = useUsers();
 //   const [amount, setAmount] = useState('');
-//   <AmountInput value={amount} onChange={setAmount} />
-//   <TransferButton disabled={amount === ''} ... />
+//   <AmountInput value={amount} onChange={setAmount} error={error} />
+//   <TransferButton disabled={...} onClick={handleTransfer} />
 //
 // TODO(ステップ4): 上の部品を作って並べる(金額は下限 0、最初は空。空のときボタンは押せない)
-// TODO(ステップ5): 残高より大きい金額ならエラーを出す。送金したら残高を増減して完了画面へ
+// TODO(ステップ5): 金額のチェックは utils.js の validateAmount() で行う。
+//                  送金は UsersContext.jsx に transfer() を作って呼び、完了画面へ移動する
 // TODO(ステップ6): 任意でメッセージを添えられるようにする
 
 import { useParams } from 'react-router';
