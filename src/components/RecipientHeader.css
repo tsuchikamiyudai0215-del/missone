@@ -1,0 +1,27 @@
+.recipient-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space);
+  padding: var(--space);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-bg);
+}
+
+.recipient-header-details {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.recipient-header-details h2 {
+  margin: 0 0 var(--space-s);
+  font-size: var(--font-m);
+  font-weight: normal;
+  color: var(--color-sub-text);
+}
+
+.recipient-header-details p {
+  margin: 0;
+  font-size: var(--font-l);
+  font-weight: bold;
+}

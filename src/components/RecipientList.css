@@ -1,0 +1,55 @@
+/* 送金宛先の一覧。クラス名は部品の名前(recipient-list)で始める。
+   色・余白・文字の大きさは style.css の共通の変数を使う */
+
+.recipient-list {
+  margin-top: var(--space);
+}
+
+.recipient-list-items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.recipient-list-item {
+  border-bottom: 1px solid var(--color-border);
+}
+
+.recipient-list-button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: var(--space);
+  padding: var(--space) var(--space-s);
+  border: none;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: inherit;
+  font-size: var(--font-l);
+  text-align: left;
+  cursor: pointer;
+}
+
+.recipient-list-button:hover,
+.recipient-list-button:active {
+  background: var(--color-bg-card);
+}
+
+.recipient-list-button:focus-visible {
+  outline: 2px solid var(--color-main);
+  outline-offset: -2px;
+}
+
+.recipient-list-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recipient-list-empty {
+  margin: var(--space) 0;
+  color: var(--color-sub-text);
+  font-size: var(--font-m);
+}
