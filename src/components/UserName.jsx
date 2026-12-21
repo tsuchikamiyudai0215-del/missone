@@ -1,3 +1,6 @@
+
+import './UserName.css';
+
 // ③ ユーザ名(ステップ1)
 //
 // 使い方: <UserName user={currentUser} />
@@ -8,5 +11,18 @@
 import Todo from './Todo.jsx';
 
 export default function UserName({ user }) {
-  return <Todo>③ ユーザ名</Todo>;
+  return (
+    <div className="user-name-card">
+      <div className="user-icon">
+        👤
+      </div>
+
+      <div className="user-info">
+        <span className="user-label">USER NAME</span>
+        <span className="user-name-text">
+          {user?.name || 'ユーザー名未設定'}
+        </span>
+      </div>
+    </div>
+  );
 }
