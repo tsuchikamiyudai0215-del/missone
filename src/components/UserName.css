@@ -1,0 +1,43 @@
+
+.user-name-card {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  padding: 20px;
+  background: #ffffff;
+  border-radius: 12px;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.08);
+}
+
+/* ユーザーアイコン */
+.user-icon {
+  width: 50px;
+  height: 50px;
+  background: #f2eeee;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 25px;
+}
+
+/* ユーザー情報 */
+.user-info {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+/* ラベル */
+.user-label {
+  font-size: 11px;
+  color: #888888;
+  letter-spacing: 1px;
+}
+
+/* ユーザー名 */
+.user-name-text {
+  font-size: 18px;
+  font-weight: bold;
+  color: #333333;
+}
