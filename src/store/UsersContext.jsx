@@ -97,7 +97,7 @@ export function UsersProvider({ children }) {
   const getUserById = (id) => users?.find(user => user.id === id || user.accountNumber === id);
 
   // POST が受理されるとDB側で最新残高の検証と残高更新が同じトランザクションで行われる。
-  const transfer = useCallback(async (toAccountNumber, amount) => {
+  const transfer = useCallback(async (toAccountNumber, amount, message = '') => {
     if (typeof toAccountNumber !== 'string' || !currentAccountNumber) {
       throw new Error('送金先を確認できません。');
     }
@@ -105,7 +105,8 @@ export function UsersProvider({ children }) {
     let payload;
     for (let retries = 0; ; retries += 1) {
       try {
-        payload = await postTransfer(request);
+        // message は「同じ送金か」の判断に使わないので、受付番号を決めた後で足す
+        payload = await postTransfer({ ...request, message });
         break;
       } catch (error) {
         if (!error.uncertain) {

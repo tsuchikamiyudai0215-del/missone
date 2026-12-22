@@ -36,7 +36,7 @@ const CREATE_TABLES = `
     createdAt         TEXT NOT NULL,                                      -- 日時
     fromAccountNumber TEXT NOT NULL REFERENCES users(accountNumber),      -- 送金元
     toAccountNumber   TEXT NOT NULL REFERENCES users(accountNumber),      -- 送金先
-    message           TEXT NOT NULL DEFAULT ''                            -- メッセージ(ステップ6)
+    message           TEXT NOT NULL DEFAULT ''                            -- メッセージ(任意)
   );
 `;
 
@@ -105,7 +105,7 @@ export class TransferError extends Error {}
  * 送金する:自分の残高を減らし、相手の残高を増やし、取引情報を残す。
  * 同じ受付番号(requestId)で 2 回目が来たら、もう送金済みなので何もしない。
  */
-export function transfer({ requestId, fromAccountNumber, toAccountNumber, amount }) {
+export function transfer({ requestId, fromAccountNumber, toAccountNumber, amount, message }) {
   return transaction(() => {
     const done = db.prepare('SELECT * FROM transfers WHERE requestId = ?').get(requestId);
     if (done) {
@@ -130,8 +130,9 @@ export function transfer({ requestId, fromAccountNumber, toAccountNumber, amount
     addBalance.run(-amount, from.accountNumber);
     addBalance.run(amount, to.accountNumber);
     db.prepare(
-      'INSERT INTO transfers (requestId, amount, createdAt, fromAccountNumber, toAccountNumber) VALUES (?, ?, ?, ?, ?)',
-    ).run(requestId, amount, new Date().toISOString(), from.accountNumber, to.accountNumber);
+      `INSERT INTO transfers (requestId, amount, createdAt, fromAccountNumber, toAccountNumber, message)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+    ).run(requestId, amount, new Date().toISOString(), from.accountNumber, to.accountNumber, message);
   });
 }
 
