@@ -7,7 +7,13 @@
 // - balance(残高)は整数(円)で持つ
 // - icon は画像のパス(例: '/provided/ファイル名.png')。空なら名前の1文字目を表示する
 
-const BANK_CODE = '9999'; // 架空の銀行コード
+// 銀行コードと銀行名(どちらも架空)。ここを直すと、サーバーの再起動で DB に反映される
+export const seedBanks = [
+  { bankCode: '9999', name: 'サンプル銀行' },
+  { bankCode: '9998', name: 'テスト銀行' },
+];
+
+const BANK_CODE = '9999';
 
 export const seedUsers = [
   {

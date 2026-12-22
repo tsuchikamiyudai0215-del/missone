@@ -209,6 +209,7 @@ export default function AmountInput({ value, onChange, error }) {
 | データ | 項目の例 |
 |---|---|
 | ユーザー `users`(DB) | **`accountNumber`(主キー)**, `name`, `kana`, `balance`, `bankCode`, `branchName`, `branchCode`, `depositType`, `icon` |
+| 銀行 `banks`(DB) | **`bankCode`(主キー)**, `name`(ユーザの一覧には `bankName` として付く) |
 | 取引情報 `transfers`(DB) | **`transferId`(主キー)**, `amount`, `createdAt`, `fromAccountNumber`, `toAccountNumber`, `message` |
 | 請求(ステップ7〜9で検討) | `id`, `requesterId`, `amount`, `message`, `createdAt`, `paidUserIds` |
 
