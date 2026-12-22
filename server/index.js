@@ -1,8 +1,10 @@
 // サーバー(バック)の入り口
 //
-//   GET  /api/users      … ユーザの一覧を返す
-//   POST /api/transfers  … 送金する。{ requestId, fromAccountNumber, toAccountNumber, amount, message } を受け取り、
-//                          送金後のユーザの一覧を返す
+//   GET  /api/users                              … ユーザの一覧を返す
+//   POST /api/transfers                          … 送金する。{ requestId, fromAccountNumber, toAccountNumber, amount, message } を受け取り、
+//                                                  送金後のユーザの一覧を返す
+//   GET  /api/payment-requests                   … 請求の一覧を返す(?requesterAccountNumber= で絞り込み可)
+//   GET  /api/payment-requests/:paymentRequestId … 請求 1 件の詳細を返す
 //
 //   POST /api/requests          … 請求を作る { amount, message, requesterAccountNumber }
 //   GET  /api/requests/:paymentRequestId … 請求を取得する
@@ -11,7 +13,7 @@
 //       ダミーデータで動かす開発用で、このまま一般公開してはいけない。
 
 import express from 'express';
-import { getUsers, transfer, TransferError, createPaymentRequest, getPaymentRequest, PaymentRequestError } from './db.js';
+import { getUsers, transfer, TransferError, createPaymentRequest, getPaymentRequest, getPaymentRequests, PaymentRequestError } from './db.js';
 
 const PORT = 3000; // 変えるときは vite.config.js の proxy も直す
 
@@ -20,6 +22,20 @@ app.use(express.json());
 
 app.get('/api/users', (req, res) => {
   res.json({ users: getUsers() });
+});
+
+app.get('/api/payment-requests', (req, res) => {
+  const requesterAccountNumber =
+    typeof req.query.requesterAccountNumber === 'string' && req.query.requesterAccountNumber !== ''
+      ? req.query.requesterAccountNumber
+      : undefined;
+  res.json({ paymentRequests: getPaymentRequests(requesterAccountNumber) });
+});
+
+app.get('/api/payment-requests/:paymentRequestId', (req, res) => {
+  const paymentRequest = getPaymentRequest(req.params.paymentRequestId);
+  if (!paymentRequest) return res.status(404).json({ error: '請求が見つかりません' });
+  res.json({ paymentRequest });
 });
 
 app.post('/api/transfers', (req, res) => {
@@ -48,16 +64,19 @@ app.post('/api/transfers', (req, res) => {
   res.status(201).json({ users: getUsers() });
 });
 
-app.post('/api/requests', (req, res) => {
+function handleCreatePaymentRequest(req, res, responseKey) {
   const { amount, message = '', requesterAccountNumber } = req.body ?? {};
   try {
     const request = createPaymentRequest({ amount, message, requesterAccountNumber });
-    res.status(201).json({ request });
+    res.status(201).json({ [responseKey]: request });
   } catch (error) {
     if (error instanceof PaymentRequestError) return res.status(400).json({ error: error.message });
     throw error;
   }
-});
+}
+
+app.post('/api/payment-requests', (req, res) => handleCreatePaymentRequest(req, res, 'paymentRequest'));
+app.post('/api/requests', (req, res) => handleCreatePaymentRequest(req, res, 'request'));
 
 app.get('/api/requests/:paymentRequestId', (req, res) => {
   const { paymentRequestId } = req.params;

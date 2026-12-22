@@ -116,6 +116,82 @@ function getUser(accountNumber) {
   return db.prepare('SELECT * FROM users WHERE accountNumber = ?').get(accountNumber);
 }
 
+function formatPaymentRequestRow(row) {
+  if (!row) return null;
+  const payer = row.payerAccountNumber
+    ? {
+        accountNumber: row.payerAccountNumber,
+        name: row.payerName ?? '',
+        icon: row.payerIcon ?? '',
+      }
+    : null;
+  return {
+    paymentRequestId: row.paymentRequestId,
+    amount: row.amount,
+    message: row.message,
+    requesterAccountNumber: row.requesterAccountNumber,
+    requester: {
+      accountNumber: row.requesterAccountNumber,
+      name: row.requesterName ?? '',
+      icon: row.requesterIcon ?? '',
+    },
+    createdAt: row.createdAt,
+    payerAccountNumber: row.payerAccountNumber,
+    transferId: row.transferId,
+    paidAt: row.paidAt,
+    payer,
+  };
+}
+
+const SELECT_PAYMENT_REQUESTS = `
+  SELECT
+    pr.paymentRequestId,
+    pr.amount,
+    pr.message,
+    pr.requesterAccountNumber,
+    pr.createdAt,
+    pr.payerAccountNumber,
+    pr.transferId,
+    pr.paidAt,
+    requester.name AS requesterName,
+    requester.icon AS requesterIcon,
+    payer.name AS payerName,
+    payer.icon AS payerIcon
+  FROM paymentRequests pr
+  LEFT JOIN users requester ON requester.accountNumber = pr.requesterAccountNumber
+  LEFT JOIN users payer ON payer.accountNumber = pr.payerAccountNumber
+`;
+
+/** 請求の一覧を新しい順で返す(口座番号を指定するとその人の請求だけに絞る) */
+export function getPaymentRequests(requesterAccountNumber) {
+  const rows = requesterAccountNumber
+    ? db
+        .prepare(
+          `${SELECT_PAYMENT_REQUESTS}
+           WHERE pr.requesterAccountNumber = ?
+           ORDER BY pr.createdAt DESC, pr.rowid DESC`,
+        )
+        .all(requesterAccountNumber)
+    : db
+        .prepare(
+          `${SELECT_PAYMENT_REQUESTS}
+           ORDER BY pr.createdAt DESC, pr.rowid DESC`,
+        )
+        .all();
+  return rows.map(formatPaymentRequestRow);
+}
+
+/** 請求 1 件の詳細を返す(なければ null) */
+export function getPaymentRequest(paymentRequestId) {
+  const row = db
+    .prepare(
+      `${SELECT_PAYMENT_REQUESTS}
+       WHERE pr.paymentRequestId = ?`,
+    )
+    .get(paymentRequestId);
+  return formatPaymentRequestRow(row);
+}
+
 /** 入力や残高の問題で送金できないときのエラー(画面にそのまま表示してよい文) */
 export class TransferError extends Error { }
 
@@ -180,12 +256,6 @@ export function createPaymentRequest({ amount, message = '', requesterAccountNum
     ).run(paymentRequestId, amount, message.trim(), requesterAccountNumber, createdAt);
     return getPaymentRequest(paymentRequestId);
   });
-}
-
-/** 請求IDから請求内容・支払い状態を取得する。存在しない場合は null。 */
-export function getPaymentRequest(paymentRequestId) {
-  return db.prepare('SELECT * FROM paymentRequests WHERE paymentRequestId = ?')
-    .get(paymentRequestId) ?? null;
 }
 
 // 初めて起動したとき、またはテーブルの形が変わったときに作り直す

@@ -11,6 +11,7 @@ import UserName from '../components/UserName.jsx';
 import BalanceCard from '../components/BalanceCard.jsx';
 import RecipientNavigationButton from '../components/RecipientNavigationButton.jsx';
 import RequestNavigationButton from '../components/RequestNavigationButton.jsx';
+import RequestHistoryButton from '../components/RequestHistoryButton.jsx';
 import './Home.css';
 
 export default function Home() {
@@ -30,6 +31,7 @@ export default function Home() {
       <BalanceCard user={currentUser} />
       <RecipientNavigationButton />
       <RequestNavigationButton />
+      <RequestHistoryButton />
     </main>
   );
 }

@@ -96,4 +96,3 @@ export default function RequestAmountInput({ value, onChange, error = '', disabl
     </section>
   );
 }
-
