@@ -57,16 +57,26 @@ export function UsersProvider({ children }) {
   const getUserById = (id) => users?.find(user => user.id === id || user.accountNumber === id);
 
   // POST が受理されるとDB側で最新残高の検証と残高更新が同じトランザクションで行われる。
-  const transfer = useCallback(async (toAccountNumber, amount) => {
+  const transfer = useCallback(async (toAccountNumber, amount, message = '') => {
     if (typeof toAccountNumber !== 'string' || !currentAccountNumber) {
       throw new Error('送金先を確認できません。');
     }
+    const normalizedMessage = typeof message === 'string' ? message.trim() : '';
+    if (normalizedMessage.length > 100) {
+      throw new Error('メッセージは100文字以内で入力してください。');
+    }
+
     let response;
     try {
       response = await fetch('/api/transfers', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ fromAccountNumber: currentAccountNumber, toAccountNumber, amount }),
+        body: JSON.stringify({
+          fromAccountNumber: currentAccountNumber,
+          toAccountNumber,
+          amount,
+          message: normalizedMessage,
+        }),
       });
     } catch {
       const error = new Error('通信エラーで送金結果を確認できません。再送金する前に残高を確認してください。');

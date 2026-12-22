@@ -100,7 +100,7 @@ function getUser(accountNumber) {
 export class TransferError extends Error {}
 
 /** 送金する:自分の残高を減らし、相手の残高を増やし、取引情報を残す */
-export function transfer({ fromAccountNumber, toAccountNumber, amount }) {
+export function transfer({ fromAccountNumber, toAccountNumber, amount, message = '' }) {
   return transaction(() => {
     const from = getUser(fromAccountNumber);
     const to = getUser(toAccountNumber);
@@ -111,12 +111,18 @@ export function transfer({ fromAccountNumber, toAccountNumber, amount }) {
     const { error } = validateAmount(String(amount), from.balance);
     if (error) throw new TransferError(error);
 
+    const normalizedMessage = typeof message === 'string' ? message.trim() : '';
+    if (normalizedMessage.length > 100) {
+      throw new TransferError('メッセージは100文字以内で入力してください');
+    }
+
     const addBalance = db.prepare('UPDATE users SET balance = balance + ? WHERE accountNumber = ?');
     addBalance.run(-amount, from.accountNumber);
     addBalance.run(amount, to.accountNumber);
     db.prepare(
-      'INSERT INTO transfers (amount, createdAt, fromAccountNumber, toAccountNumber) VALUES (?, ?, ?, ?)',
-    ).run(amount, new Date().toISOString(), from.accountNumber, to.accountNumber);
+      `INSERT INTO transfers (amount, createdAt, fromAccountNumber, toAccountNumber, message)
+       VALUES (?, ?, ?, ?, ?)`,
+    ).run(amount, new Date().toISOString(), from.accountNumber, to.accountNumber, normalizedMessage);
   });
 }
 
