@@ -1,6 +1,6 @@
 // STEP4・5: 金額入力。画面に渡す値はカンマなしの数字の文字列。
 // 表示だけを3桁区切りにし、金額チェックは画面側の validateAmount に任せる。
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import './AmountInput.css';
 
 function formatAmount(value) {
@@ -11,6 +11,9 @@ export default function AmountInput({ value, onChange, error = '', disabled = fa
   const inputRef = useRef(null);
   const pendingCaret = useRef(null);
   const displayValue = formatAmount(value);
+  // 日本語入力で変換中の文字(変換中でなければ null)。
+  // 変換中に半角やカンマ付きへ書き換えると入力が壊れるので、確定するまでそのまま表示する。
+  const [composingText, setComposingText] = useState(null);
 
   useLayoutEffect(() => {
     if (pendingCaret.current === null) return;
@@ -19,7 +22,19 @@ export default function AmountInput({ value, onChange, error = '', disabled = fa
   }, [displayValue]);
 
   function handleChange(event) {
-    const input = event.target;
+    if (event.nativeEvent.isComposing) {
+      setComposingText(event.target.value);
+      return;
+    }
+    commitInput(event.target);
+  }
+
+  function handleCompositionEnd(event) {
+    setComposingText(null);
+    commitInput(event.currentTarget);
+  }
+
+  function commitInput(input) {
     const text = input.value.normalize('NFKC');
     // マイナス・小数・文字を別の金額に変換しない。
     if (!/^[0-9,]*$/.test(text)) return;
@@ -45,6 +60,7 @@ export default function AmountInput({ value, onChange, error = '', disabled = fa
   }
 
   function handleKeyDown(event) {
+    if (event.nativeEvent.isComposing) return;
     const input = event.currentTarget;
     if (input.selectionStart !== input.selectionEnd) return;
     const position = input.selectionStart;
@@ -66,9 +82,10 @@ export default function AmountInput({ value, onChange, error = '', disabled = fa
           type="text"
           inputMode="numeric"
           autoComplete="off"
-          value={displayValue}
+          value={composingText ?? displayValue}
           disabled={disabled}
           onChange={handleChange}
+          onCompositionEnd={handleCompositionEnd}
           onKeyDown={handleKeyDown}
           aria-invalid={Boolean(error)}
           aria-describedby={error ? 'transfer-amount-error' : undefined}
