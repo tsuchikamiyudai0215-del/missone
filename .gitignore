@@ -137,3 +137,6 @@ dist
 
 # Provided images (local use only, do not redistribute)
 public/provided/
+
+# Local database (server/)
+server/data.db*

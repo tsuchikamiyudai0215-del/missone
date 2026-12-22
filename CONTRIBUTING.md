@@ -204,12 +204,12 @@ export default function AmountInput({ value, onChange, error }) {
 
 ### データの形を先に決める
 
-新しいデータ(送金履歴・請求など)を増やすときは、項目名を先にチームで決めて `src/data/` に書く。
+新しいデータ(送金履歴・請求など)を増やすときは、項目名を先にチームで決めて `server/db.js` のテーブルに足す。
 
 | データ | 項目の例 |
 |---|---|
-| ユーザ(あり) | `id`, `name`, `accountNumber`, `balance`, `icon` |
-| 送金履歴(ステップ5〜6で検討) | `id`, `fromUserId`, `toUserId`, `amount`, `message`, `createdAt` |
+| ユーザー `users`(DB) | **`accountNumber`(主キー)**, `name`, `kana`, `balance`, `bankCode`, `branchName`, `branchCode`, `depositType`, `icon` |
+| 取引情報 `transfers`(DB) | **`transferId`(主キー)**, `amount`, `createdAt`, `fromAccountNumber`, `toAccountNumber`, `message` |
 | 請求(ステップ7〜9で検討) | `id`, `requesterId`, `amount`, `message`, `createdAt`, `paidUserIds` |
 
 ## 8. 役割と進め方

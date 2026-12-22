@@ -1,21 +1,24 @@
-// どの部品でも使える便利な関数 ⚠️ 共通ファイル
+// どの部品でも使える便利な関数 ⚠️ 共通ファイル(validateAmount はサーバーも使う)
 
 /** 金額を「12,000円」の形にする */
 export function formatYen(amount) {
   return `${amount.toLocaleString('ja-JP')}円`;
 }
 
-// TODO(ステップ5): 金額のチェックをする関数をここに作る
-//   金額のチェックは、各自がバラバラに書かず、この関数だけを使う。
-//
-//   export function validateAmount(input, balance) { ... }
-//
-//   受け取るもの:
-//     input   … 入力欄の値(文字列。例: '1000'、''、'abc')
-//     balance … 送る人の残高(数値)
-//   返すもの:
-//     { amount: 数値に直した金額(だめなときは null), error: エラーの文字(問題なければ '') }
-//   チェックすること(チームで決めた内容に合わせる):
-//     - 空のときは、エラーは出さずに amount を null にする(ボタンを押せないだけ)
-//     - 1 円以上の整数か
-//     - 残高以下か(超えていたら「残高が足りません」)
+/**
+ * 送金金額のチェック。金額のチェックは必ずこの関数を使う。
+ *   input   … 入力欄の値(文字列。例: '1000'、'')
+ *   balance … 送る人の残高(数値)
+ * 返すもの: { amount: 数値に直した金額(だめなときは null), error: エラーの文字(なければ '') }
+ */
+export function validateAmount(input, balance) {
+  // 空のときはエラーを出さない(ボタンを押せないだけ)
+  if (input.trim() === '') return { amount: null, error: '' };
+
+  const amount = Number(input);
+  if (!Number.isSafeInteger(amount) || amount < 1) {
+    return { amount: null, error: '1円以上の整数で入力してください' };
+  }
+  if (amount > balance) return { amount: null, error: '残高が足りません' };
+  return { amount, error: '' };
+}
