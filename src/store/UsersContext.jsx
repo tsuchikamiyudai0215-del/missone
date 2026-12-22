@@ -22,6 +22,46 @@ function normalizeUsers(payload) {
   }));
 }
 
+// 送金の返事が来なかったときに、自動で送り直す回数
+const MAX_RETRIES = 2;
+// 結果が分からないままの送金を覚えておく場所
+const PENDING_KEY = 'pendingTransfer';
+
+function uncertainError() {
+  const error = new Error('送金結果を確認できません。同じ相手に同じ金額でもう一度送っても、二重には送金されません。');
+  error.uncertain = true;
+  return error;
+}
+
+// 送金ごとに受付番号(requestId)を付ける。
+// 結果が分からないままの送金と同じ内容なら、同じ番号を使う(サーバーが二重送金を防げる)。
+function prepareRequest(content) {
+  const pending = JSON.parse(sessionStorage.getItem(PENDING_KEY) ?? 'null');
+  if (pending && Object.keys(content).every(key => pending[key] === content[key])) return pending;
+  const requestId = Array.from(crypto.getRandomValues(new Uint32Array(4)), n => n.toString(36)).join('-');
+  const request = { requestId, ...content };
+  sessionStorage.setItem(PENDING_KEY, JSON.stringify(request));
+  return request;
+}
+
+async function postTransfer(request) {
+  let response;
+  let payload;
+  try {
+    response = await fetch('/api/transfers', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(request),
+    });
+    payload = await response.json();
+  } catch {
+    throw uncertainError();
+  }
+  if (response.status === 400 && typeof payload?.error === 'string') throw new Error(payload.error);
+  if (!response.ok) throw uncertainError();
+  return payload;
+}
+
 export function UsersProvider({ children }) {
   const [users, setUsers] = useState(null);
   const [loadError, setLoadError] = useState('');
@@ -61,32 +101,22 @@ export function UsersProvider({ children }) {
     if (typeof toAccountNumber !== 'string' || !currentAccountNumber) {
       throw new Error('送金先を確認できません。');
     }
-    let response;
-    try {
-      response = await fetch('/api/transfers', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ fromAccountNumber: currentAccountNumber, toAccountNumber, amount }),
-      });
-    } catch {
-      const error = new Error('通信エラーで送金結果を確認できません。再送金する前に残高を確認してください。');
-      error.uncertain = true;
-      throw error;
-    }
-
+    const request = prepareRequest({ fromAccountNumber: currentAccountNumber, toAccountNumber, amount });
     let payload;
-    try {
-      payload = await response.json();
-    } catch {
-      const error = new Error('送金結果を確認できません。再送金する前に残高を確認してください。');
-      error.uncertain = true;
-      throw error;
-    }
-    if (!response.ok) {
-      const error = new Error(response.status === 400 && typeof payload.error === 'string'
-        ? payload.error : '送金結果を確認できません。再送金する前に残高を確認してください。');
-      error.uncertain = response.status !== 400;
-      throw error;
+    for (let retries = 0; ; retries += 1) {
+      try {
+        payload = await postTransfer(request);
+        break;
+      } catch (error) {
+        if (!error.uncertain) {
+          // サーバーが断った = 送金されていないと確定した
+          sessionStorage.removeItem(PENDING_KEY);
+          throw error;
+        }
+        // 返事が来なかっただけで送金済みかもしれない。同じ受付番号なので送り直しても二重にはならない
+        if (retries >= MAX_RETRIES) throw error;
+        await new Promise(resolve => setTimeout(resolve, 1000));
+      }
     }
 
     try {
@@ -95,11 +125,10 @@ export function UsersProvider({ children }) {
       requestVersion.current += 1;
       setUsers(nextUsers);
       setLoadError('');
+      sessionStorage.removeItem(PENDING_KEY);
       return nextUsers;
     } catch {
-      const error = new Error('送金後の情報を取得できません。再送金する前に残高を確認してください。');
-      error.uncertain = true;
-      throw error;
+      throw uncertainError();
     }
   }, []);
 
