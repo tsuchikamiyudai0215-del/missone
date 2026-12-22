@@ -10,6 +10,7 @@ import AccountNumber from '../components/AccountNumber.jsx';
 import UserName from '../components/UserName.jsx';
 import BalanceCard from '../components/BalanceCard.jsx';
 import RecipientNavigationButton from '../components/RecipientNavigationButton.jsx';
+import PageButton from '../components/PageButton.jsx';
 import './Home.css';
 
 export default function Home() {
@@ -28,6 +29,8 @@ export default function Home() {
       <AccountNumber user={currentUser} />
       <BalanceCard user={currentUser} />
       <RecipientNavigationButton />
+      <PageButton to="/request">請求する</PageButton>
+      <PageButton to="/request-history" secondary>請求の履歴</PageButton>
     </main>
   );
 }
