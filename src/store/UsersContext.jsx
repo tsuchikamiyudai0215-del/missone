@@ -1,6 +1,7 @@
 // 共通データ窓口。画面の既存の useUsers() インターフェースを維持する。
 // 残高・氏名などは必ずサーバーの SQLite データを使用する。
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { useLocation } from 'react-router';
 import { users as legacyUsers, CURRENT_USER_ID } from '../data/users.js';
 
 const UsersContext = createContext(null);
@@ -25,6 +26,7 @@ export function UsersProvider({ children }) {
   const [users, setUsers] = useState(null);
   const [loadError, setLoadError] = useState('');
   const requestVersion = useRef(0);
+  const { pathname } = useLocation();
 
   const refreshUsers = useCallback(async () => {
     const version = ++requestVersion.current;
@@ -46,9 +48,10 @@ export function UsersProvider({ children }) {
     }
   }, []);
 
+  // アプリを開いたときと、画面を移るたびに、DBの最新の残高を取り直す
   useEffect(() => {
     refreshUsers().catch(() => {});
-  }, [refreshUsers]);
+  }, [refreshUsers, pathname]);
 
   const currentUser = users?.find(user => user.accountNumber === currentAccountNumber);
   const getUserById = (id) => users?.find(user => user.id === id || user.accountNumber === id);
