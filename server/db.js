@@ -36,7 +36,7 @@ const CREATE_TABLES = `
     createdAt         TEXT NOT NULL,                                      -- 日時
     fromAccountNumber TEXT NOT NULL REFERENCES users(accountNumber),      -- 送金元
     toAccountNumber   TEXT NOT NULL REFERENCES users(accountNumber),      -- 送金先
-    message           TEXT NOT NULL DEFAULT ''                            -- メッセージ(ステップ6)
+    message           TEXT NOT NULL DEFAULT ''                            -- メッセージ(任意)
   );
 `;
 
@@ -101,16 +101,11 @@ function getUser(accountNumber) {
 /** 入力や残高の問題で送金できないときのエラー(画面にそのまま表示してよい文) */
 export class TransferError extends Error {}
 
-
-/** 送金する:自分の残高を減らし、相手の残高を増やし、取引情報を残す */
-export function transfer({ fromAccountNumber, toAccountNumber, amount, message = '' }) {
-
 /**
  * 送金する:自分の残高を減らし、相手の残高を増やし、取引情報を残す。
  * 同じ受付番号(requestId)で 2 回目が来たら、もう送金済みなので何もしない。
  */
-export function transfer({ requestId, fromAccountNumber, toAccountNumber, amount }) {
-
+export function transfer({ requestId, fromAccountNumber, toAccountNumber, amount, message }) {
   return transaction(() => {
     const done = db.prepare('SELECT * FROM transfers WHERE requestId = ?').get(requestId);
     if (done) {
@@ -131,23 +126,13 @@ export function transfer({ requestId, fromAccountNumber, toAccountNumber, amount
     const { error } = validateAmount(String(amount), from.balance);
     if (error) throw new TransferError(error);
 
-    const normalizedMessage = typeof message === 'string' ? message.trim() : '';
-    if (normalizedMessage.length > 100) {
-      throw new TransferError('メッセージは100文字以内で入力してください');
-    }
-
     const addBalance = db.prepare('UPDATE users SET balance = balance + ? WHERE accountNumber = ?');
     addBalance.run(-amount, from.accountNumber);
     addBalance.run(amount, to.accountNumber);
     db.prepare(
-
-      `INSERT INTO transfers (amount, createdAt, fromAccountNumber, toAccountNumber, message)
-       VALUES (?, ?, ?, ?, ?)`,
-    ).run(amount, new Date().toISOString(), from.accountNumber, to.accountNumber, normalizedMessage);
-
-      'INSERT INTO transfers (requestId, amount, createdAt, fromAccountNumber, toAccountNumber) VALUES (?, ?, ?, ?, ?)',
-    ).run(requestId, amount, new Date().toISOString(), from.accountNumber, to.accountNumber);
-
+      `INSERT INTO transfers (requestId, amount, createdAt, fromAccountNumber, toAccountNumber, message)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+    ).run(requestId, amount, new Date().toISOString(), from.accountNumber, to.accountNumber, message);
   });
 }
 

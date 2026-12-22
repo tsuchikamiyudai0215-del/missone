@@ -97,9 +97,6 @@ function TransferForm({ recipient, balance }) {
     inFlight.current = true;
     setSending(true);
     try {
-
-      // DB保存を行うAPI呼び出し（UsersContext.jsx 側で message を body に含める）
-
       await transfer(recipient.accountNumber, result.amount, trimmedMessage); // 追加
       // APIが成功したときだけ送金完了画面へ移動する。
       navigate('/complete', { state: {
@@ -109,9 +106,6 @@ function TransferForm({ recipient, balance }) {
         message: trimmedMessage, // 追加
       }, replace: true });
     } catch (error) {
-
-      if (error.uncertain) setUncertain(true);
-
       // 送金画面にとどまり、入力金額・メッセージを保持したままDBの最新残高を取得する。
       const refreshed = await refreshBalance();
       setPopup((error.message || '送金できませんでした。') +

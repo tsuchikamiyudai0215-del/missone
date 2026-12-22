@@ -101,37 +101,12 @@ export function UsersProvider({ children }) {
     if (typeof toAccountNumber !== 'string' || !currentAccountNumber) {
       throw new Error('送金先を確認できません。');
     }
-
-    const normalizedMessage = typeof message === 'string' ? message.trim() : '';
-    if (normalizedMessage.length > 100) {
-      throw new Error('メッセージは100文字以内で入力してください。');
-    }
-
-    let response;
-    try {
-      response = await fetch('/api/transfers', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          fromAccountNumber: currentAccountNumber,
-          toAccountNumber,
-          amount,
-          message: normalizedMessage,
-        }),
-      });
-    } catch {
-      const error = new Error('通信エラーで送金結果を確認できません。再送金する前に残高を確認してください。');
-      error.uncertain = true;
-      throw error;
-    }
-
-
     const request = prepareRequest({ fromAccountNumber: currentAccountNumber, toAccountNumber, amount });
-
     let payload;
     for (let retries = 0; ; retries += 1) {
       try {
-        payload = await postTransfer(request);
+        // message は「同じ送金か」の判断に使わないので、受付番号を決めた後で足す
+        payload = await postTransfer({ ...request, message });
         break;
       } catch (error) {
         if (!error.uncertain) {

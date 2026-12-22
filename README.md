@@ -22,7 +22,6 @@
 
 ### これから作るもの
 
-- メッセージの保存(入力欄はある。サーバーにはまだ送っていない)
 - 請求リンクの作成と支払い、請求状況の確認
 - ログイン(今は自分が「山田 太郎」に固定。このまま一般公開はできない)
 
@@ -94,7 +93,7 @@ npm run db:reset
 | 依頼 | 内容 |
 |---|---|
 | `GET /api/users` | ユーザの一覧を返す |
-| `POST /api/transfers` | 送金する。`requestId`(受付番号), `fromAccountNumber`, `toAccountNumber`, `amount` を送る。成功すると、送金後のユーザの一覧を返す |
+| `POST /api/transfers` | 送金する。`requestId`(受付番号), `fromAccountNumber`, `toAccountNumber`, `amount`, `message`(任意)を送る。成功すると、送金後のユーザの一覧を返す |
 
 ### データベース
 
