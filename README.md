@@ -4,12 +4,27 @@
 
 > 扱う「お金」はアプリ内の仮のポイントです。実際のお金は扱いません。
 
-## 主な機能(予定)
+## できること
 
-- ホーム画面にユーザ情報(アイコン・口座番号・名前・残高)を表示
-- 送金(宛先を選んで金額を入力し、メッセージも添付できる)
-- 請求リンクの作成と、請求に対する支払い
-- 請求状況の確認
+| 画面 | URL | 内容 |
+|---|---|---|
+| ホーム | `/` | アイコン・名前・支店名・口座番号・残高を表示する |
+| 送金宛先一覧 | `/recipients` | 自分以外のユーザを表示し、送金相手を選ぶ |
+| 送金 | `/transfer/u2` など | 上限額を確認し、金額とメッセージ(任意・100文字まで)を入力して送金する |
+| 送金完了 | `/complete` | 送金が終わったことを表示する |
+
+### 送金のルール
+
+- 金額は 1 円以上の整数で、残高以下
+- 自分には送金できない
+- 金額が空のとき・正しくないときは、送金ボタンを押せない
+- 同じ送金の依頼が 2 回届いても、1 回だけ処理する(受付番号で見分ける)
+
+### これから作るもの
+
+- メッセージの保存(入力欄はある。サーバーにはまだ送っていない)
+- 請求リンクの作成と支払い、請求状況の確認
+- ログイン(今は自分が「山田 太郎」に固定。このまま一般公開はできない)
 
 ## 必要なもの
 
@@ -27,7 +42,7 @@ node -v
 
 1. このリポジトリを Clone する
 2. 配布された画像があれば `public/provided/` に置く(Git には上がりません)
-3. `.env.example` をコピーして `.env` を作る(必要になったら)
+3. `.env.example` をコピーして `.env` を作る(今は不要。必要になったら)
 4. 依存ライブラリを入れる(最初の 1 回と、`package.json` が変わったとき)
 
 ```
@@ -43,52 +58,87 @@ npm run dev
 保存するたびに画面が自動で更新されます。止めるときはターミナルで `Ctrl + C`。
 スマホ表示で確認するときは、Chrome のデベロッパーツールでスマホ表示に切り替えます。
 
-## 技術・構成
+残高と送金履歴を最初のダミーデータに戻すとき:
+
+```
+npm run db:reset
+```
+
+## 技術
 
 | 役割 | 技術 |
 |---|---|
 | 画面(フロント) | JavaScript + [React](https://react.dev/) + [React Router](https://reactrouter.com/) + [Vite](https://vite.dev/) |
-| サーバー(バック) | Node.js + [Express](https://expressjs.com/)(`server/`) |
-| DB | SQLite(Node.js に付属。`server/data.db` に保存、Git には上がらない) |
+| サーバー(バック) | Node.js + [Express](https://expressjs.com/) |
+| DB | SQLite(Node.js に付属。別にインストールしなくてよい) |
+
+```
+画面(React)  ──/api──▶  サーバー(Express)  ──▶  DB(SQLite)
+ 5173 番                    3000 番                 server/data.db
+```
+
+- 画面を開いたときと、画面を移るたびに、サーバーから最新の残高を取る
+- データは各自のパソコンの中(`server/data.db`)にあり、メンバー同士では共有されない。Git にも上がらない
+- DB の中身は http://localhost:5173/api/users で見られる
+
+### 送金の流れ
+
+1. 画面で金額をチェックする
+2. 受付番号を付けて、サーバーに送金を依頼する。返事が来なければ、同じ番号で 2 回まで送り直す
+3. サーバーが、受付番号・相手・最新の残高をもう一度チェックする
+4. 「自分の残高を減らす」「相手の残高を増やす」「履歴を残す」を 1 セットで行う(途中で失敗したら全部取り消す)
+5. 新しい残高を画面に返し、送金完了画面へ移動する
+
+### API
+
+| 依頼 | 内容 |
+|---|---|
+| `GET /api/users` | ユーザの一覧を返す |
+| `POST /api/transfers` | 送金する。`requestId`(受付番号), `fromAccountNumber`, `toAccountNumber`, `amount` を送る。成功すると、送金後のユーザの一覧を返す |
+
+### データベース
+
+| 表 | 主キー | その他の項目 |
+|---|---|---|
+| ユーザー `users` | 口座番号 | 名前・フリガナ・残高・銀行コード・支店名・支店番号・預金方式・アイコン |
+| 取引情報 `transfers` | 送金 ID | 受付番号・金額・日時・送金元・送金先・メッセージ |
+| 銀行 `banks` | 銀行コード | 銀行名 |
+
+人・残高・銀行を変えるときは `server/seed.js` を直す。**名前や番号は、必ず架空のものにする。**
+
+## フォルダの構成
 
 ```
 missone/
-├── index.html                … 土台の HTML(基本触らない)
-├── vite.config.js            … Vite の設定(基本触らない)
-├── public/provided/          … 提供画像の置き場(Git に上がらない)
-├── server/                   … サーバー(バック)               ⚠️ 共通
-│   ├── index.js              … API の入り口(/api/users、/api/transfers)
-│   ├── db.js                 … データベースの読み書き
-│   ├── seed.js               … ダミーデータ
-│   └── reset.js              … ダミーデータに戻す
-└── src/
-    ├── main.jsx              … 入り口(基本触らない)
-    ├── App.jsx               … 画面の切り替え(URL と画面の対応)⚠️ 共通
-    ├── store/UsersContext.jsx … データの置き場(useUsers)       ⚠️ 共通
-    ├── data/users.js         … ユーザの初期データ               ⚠️ 共通
-    ├── utils.js              … 便利な関数                       ⚠️ 共通
-    ├── style.css             … 全体の見た目                     ⚠️ 共通
-    ├── screens/              … 画面。部品を並べるだけ
-    │   ├── Home.jsx              ホーム(ステップ1・2)
-    │   ├── Recipients.jsx        送金宛先一覧(ステップ3・4)
-    │   ├── Transfer.jsx          送金(ステップ4・5・6)
-    │   └── Complete.jsx          送金完了(ステップ5)
-    └── components/           … 部品。1人1部品を担当する
-        ├── UserIcon.jsx          ① ユーザアイコン
-        ├── AccountNumber.jsx     ② 口座番号
-        ├── UserName.jsx          ③ ユーザ名
-        ├── BalanceCard.jsx       ④ 預金残高(お手本)
-        ├── BalanceCard.css          ④ の見た目
-        └── Todo.jsx              未実装の目印(点線の枠)
+├── index.html                 … 土台の HTML(基本触らない)
+├── vite.config.js             … Vite の設定(基本触らない)
+├── public/provided/           … 提供画像の置き場(Git に上がらない)
+├── server/                    … サーバー(バック)                    ⚠️ 共通
+│   ├── index.js                   依頼の受付(API)
+│   ├── db.js                      DB の読み書き・送金の計算
+│   ├── seed.js                    ダミーデータ
+│   └── reset.js                   ダミーデータに戻す
+└── src/                       … 画面(フロント)
+    ├── main.jsx                   入り口(基本触らない)
+    ├── App.jsx                    URL と画面の対応                    ⚠️ 共通
+    ├── store/UsersContext.jsx     データの置き場・サーバーとの通信    ⚠️ 共通
+    ├── utils.js                   金額の表示とチェック(サーバーも使う) ⚠️ 共通
+    ├── style.css                  共通の色・余白・文字の大きさ        ⚠️ 共通
+    ├── data/users.js              u1 などの ID と口座番号の対応。名前や残高の表示には使わない
+    ├── screens/                   画面。部品を並べ、入力中の値を持つ
+    └── components/                部品。見た目を担当する
 ```
 
-- **1人1部品を担当し、自分の部品ファイルだけを触る。** やることは各ファイルの `TODO(ステップN)` に書いてある
-- 書き方は `BalanceCard.jsx` / `BalanceCard.css` をお手本にする
+| 画面(`screens/`) | 使っている部品(`components/`) |
+|---|---|
+| `Home.jsx` | `UserIcon` `UserName` `AccountNumber` `BalanceCard` `RecipientNavigationButton` |
+| `Recipients.jsx` | `RecipientList` |
+| `Transfer.jsx` | `RecipientHeader` `TransferLimit` `AmountInput` `MessageInput` `TransferButton` `TransferErrorDialog` |
+| `Complete.jsx` | なし |
+
+- **部品は 1 人 1 つずつ担当する。** 書き方は `BalanceCard.jsx` / `BalanceCard.css` をお手本にする
 - **⚠️ 共通のファイルを変えるときは、先にチームに伝える**
-- 画面の移動は `useNavigate()`、データの取得は `useUsers()` を使う
-- **画面はまだサーバーにつながっていない**(ステップ5でつなぐ)。それまでは、再読み込みすると画面の残高は初期値に戻る
-- サーバーのデータは http://localhost:5173/api/users で見られる。最初の状態に戻すときは `npm run db:reset`
-- サーバーのデータは各自のパソコンの中にあり、メンバー同士では共有されない
+- 画面の移動は `useNavigate()`、データの取得と送金は `useUsers()` を使う
 
 ## 開発ルール
 
