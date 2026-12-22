@@ -9,7 +9,7 @@ import { validateAmount } from '../src/utils.js';
 import { seedBanks, seedUsers } from './seed.js';
 
 // テーブルの形を変えたら 1 増やす。次の起動時に、古い DB がダミーデータで作り直される
-const SCHEMA_VERSION = 4;
+const SCHEMA_VERSION = 6;
 
 // timeout: 他のプログラムが DB を使っているとき、すぐ失敗せずに最大 5 秒待つ
 const db = new DatabaseSync(fileURLToPath(new URL('./data.db', import.meta.url)), { timeout: 5000 });
@@ -39,22 +39,16 @@ const CREATE_TABLES = `
     message           TEXT NOT NULL DEFAULT ''                            -- メッセージ(任意)
   );
 
-  -- 請求情報(主キー: 請求ID)
+  -- 請求情報(主キー: 請求ID。1請求につき1人が支払い可能、未払い時は支払関連項目が NULL)
   CREATE TABLE paymentRequests (
-    requestId              TEXT PRIMARY KEY NOT NULL,                      -- 請求ID
+    paymentRequestId       TEXT PRIMARY KEY NOT NULL,                      -- 請求ID
     amount                 INTEGER NOT NULL CHECK (amount > 0),            -- 請求金額
     message                TEXT NOT NULL DEFAULT '',                       -- メッセージ(任意)
     requesterAccountNumber TEXT NOT NULL REFERENCES users(accountNumber),  -- 請求者の口座番号
-    createdAt              TEXT NOT NULL                                   -- 請求作成日時
-  );
-
-  -- 支払い情報(複合主キー: 請求ID + 支払者の口座番号)
-  CREATE TABLE requestPayments (
-    requestId          TEXT NOT NULL REFERENCES paymentRequests(requestId), -- 請求ID
-    payerAccountNumber TEXT NOT NULL REFERENCES users(accountNumber),       -- 支払者の口座番号
-    transferId         INTEGER NOT NULL REFERENCES transfers(transferId),   -- 対応する送金取引ID
-    paidAt             TEXT NOT NULL,                                       -- 支払い日時
-    PRIMARY KEY (requestId, payerAccountNumber)                             -- 同一人物による二重支払いを防ぐ
+    createdAt              TEXT NOT NULL,                                  -- 請求作成日時
+    payerAccountNumber     TEXT REFERENCES users(accountNumber),           -- 支払者の口座番号(未払い時は NULL)
+    transferId             INTEGER UNIQUE REFERENCES transfers(transferId),-- 対応する送金取引ID(未払い時は NULL)
+    paidAt                 TEXT                                            -- 支払い日時(未払い時は NULL)
   );
 `;
 
@@ -122,7 +116,7 @@ function getUser(accountNumber) {
 }
 
 /** 入力や残高の問題で送金できないときのエラー(画面にそのまま表示してよい文) */
-export class TransferError extends Error {}
+export class TransferError extends Error { }
 
 /**
  * 送金する:自分の残高を減らし、相手の残高を増やし、取引情報を残す。
