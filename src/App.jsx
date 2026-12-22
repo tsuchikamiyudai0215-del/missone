@@ -9,6 +9,7 @@
 //   /request/番号       → できた請求リンクの表示
 //   /pay/番号           → 請求リンクを開いた人の支払い画面
 //   /pay/番号/complete  → 支払い完了
+//   /pay/番号/expired   → リンク無効(72時間を過ぎたとき)
 //   /request-history    → 請求の履歴
 //   /request-status/番号 → 請求 1 件の支払い状況
 //
@@ -28,6 +29,7 @@ import RequestCreate from './screens/RequestCreate.jsx';
 import RequestLink from './screens/RequestLink.jsx';
 import Pay from './screens/Pay.jsx';
 import PayComplete from './screens/PayComplete.jsx';
+import PayExpired from './screens/PayExpired.jsx';
 import RequestHistory from './screens/RequestHistory.jsx';
 import RequestStatus from './screens/RequestStatus.jsx';
 
@@ -42,6 +44,7 @@ export default function App() {
       <Route path="/request/:requestId" element={<RequestLink />} />
       <Route path="/pay/:requestId" element={<Pay />} />
       <Route path="/pay/:requestId/complete" element={<PayComplete />} />
+      <Route path="/pay/:requestId/expired" element={<PayExpired />} />
       <Route path="/request-history" element={<RequestHistory />} />
       <Route path="/request-status/:requestId" element={<RequestStatus />} />
       {/* 知らない URL はホームに戻す */}

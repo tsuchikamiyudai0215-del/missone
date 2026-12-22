@@ -1,4 +1,6 @@
 // 請求APIの窓口。ID・日時はサーバーが確定する。
+import { formatYen } from '../utils.js';
+
 // POST /api/payment-requests: { amount, message, requesterAccountNumber } -> { paymentRequest }
 // GET /api/payment-requests/:paymentRequestId -> { paymentRequest }
 // POST /api/payment-requests/:paymentRequestId/pay: { payerAccountNumber } -> { paymentRequest }
@@ -47,6 +49,51 @@ export async function getPaymentRequest(paymentRequestId, signal) {
   const request = await requestJson('/api/payment-requests/' + encodeURIComponent(paymentRequestId), { signal });
   if (request.paymentRequestId !== paymentRequestId) throw new Error('請求情報を確認できませんでした。');
   return request;
+}
+
+/** 期限切れの請求を、同じ内容の新しい請求として作り直す */
+export function reissuePaymentRequest(paymentRequestId, requesterAccountNumber) {
+  return requestJson('/api/payment-requests/' + encodeURIComponent(paymentRequestId) + '/reissue', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ requesterAccountNumber }),
+  });
+}
+
+/** 請求した人への、まだ見ていない通知の一覧 */
+export async function getRequestNotices(requesterAccountNumber) {
+  const response = await fetch('/api/request-notices?requesterAccountNumber=' + encodeURIComponent(requesterAccountNumber),
+    { cache: 'no-store' });
+  if (!response.ok) throw new Error('お知らせを取得できませんでした。');
+  return (await response.json()).notices;
+}
+
+export async function markNoticeSeen({ paymentRequestId, kind }, requesterAccountNumber) {
+  const response = await fetch('/api/request-notices/' + encodeURIComponent(paymentRequestId) + '/seen', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ requesterAccountNumber, kind }),
+  });
+  if (!response.ok) throw new Error('お知らせを確認済みにできませんでした。');
+}
+
+const deadlineFormatter = new Intl.DateTimeFormat('ja-JP', {
+  month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit',
+});
+
+/** リンクをコピーしたときに一緒に貼り付けられる文。48時間を過ぎたら催促の文になる */
+export function getShareText(request) {
+  const name = request.requester?.name || '送り主';
+  const amount = formatYen(request.amount);
+  return [
+    request.isReminderDue
+      ? `${name}さんからの${amount}の請求は、お支払いがまだのようです。`
+      : `${name}さんから${amount}の請求が届いています。`,
+    ...(request.message ? [`メッセージ:${request.message}`] : []),
+    `お支払い期限:${deadlineFormatter.format(new Date(request.expiresAt))}`,
+    '',
+    getPaymentLink(request.paymentRequestId),
+  ].join('\n');
 }
 
 export function getPaymentLink(paymentRequestId) {
