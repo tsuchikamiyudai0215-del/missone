@@ -1,0 +1,51 @@
+import { useEffect, useRef, useState } from 'react';
+import { formatYen } from '../utils.js';
+import './RequestLinkCard.css';
+
+export default function RequestLinkCard({ request, requesterName, link }) {
+  const [copyStatus, setCopyStatus] = useState('');
+  const inputRef = useRef(null);
+  const [manualCopy, setManualCopy] = useState(false);
+
+  useEffect(() => {
+    if (manualCopy) {
+      inputRef.current?.focus();
+      inputRef.current?.select();
+    }
+  }, [manualCopy]);
+  const date = new Intl.DateTimeFormat('ja-JP', {
+    year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
+  }).format(new Date(request.createdAt));
+
+  async function copyLink() {
+    try {
+      await navigator.clipboard.writeText(link);
+      setManualCopy(false);
+      setCopyStatus('リンクをコピーしました。');
+    } catch {
+      setManualCopy(true);
+      setCopyStatus('自動コピーできませんでした。選択されたリンクを手動でコピーしてください。');
+    }
+  }
+
+  return (
+    <section className="request-link-card">
+      <div className="request-link-card-success" role="img" aria-label="作成完了">✓</div>
+      <h2>請求リンクを作成しました</h2>
+      <dl className="request-link-card-details">
+        <div><dt>請求金額</dt><dd className="request-link-card-amount">{formatYen(request.amount)}</dd></div>
+        <div><dt>メッセージ</dt><dd>{request.message || 'なし'}</dd></div>
+        <div><dt>作成者</dt><dd>{requesterName}</dd></div>
+        <div><dt>作成日時</dt><dd>{date}</dd></div>
+      </dl>
+      <div className="request-link-card-copy">
+        <span className="request-link-card-label">共有用リンク</span>
+        <a className="request-link-card-url" href={link}>{link}</a>
+        {manualCopy && <input aria-label="手動コピー用リンク" ref={inputRef} value={link} readOnly
+          onFocus={event => event.currentTarget.select()} />}
+        <button type="button" onClick={copyLink}>リンクをコピー</button>
+        {copyStatus && <p role="status">{copyStatus}</p>}
+      </div>
+    </section>
+  );
+}

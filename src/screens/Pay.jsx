@@ -1,0 +1,249 @@
+import { useEffect, useRef, useState } from 'react';
+import { useNavigate, useParams } from 'react-router';
+import { useUsers } from '../store/UsersContext.jsx';
+import { getPaymentRequest, payPaymentRequest } from '../store/paymentRequests.js';
+import UserIcon from '../components/UserIcon.jsx';
+import './Pay.css';
+
+function formatYen(amount) {
+  return `¥${Number(amount).toLocaleString('ja-JP')}`;
+}
+
+function formatDateTime(value) {
+  if (!value) return '-';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleString('ja-JP', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+function maskAccount(accountNumber) {
+  if (!accountNumber) return '-';
+  if (accountNumber.length <= 4) return accountNumber;
+  return `••••${accountNumber.slice(-4)}`;
+}
+
+export default function PayRequest() {
+  const { requestId } = useParams();
+  return <PayScreen key={requestId} paymentRequestId={requestId} />;
+}
+
+function PayScreen({ paymentRequestId }) {
+  const navigate = useNavigate();
+  const { currentUser, refreshUsers } = useUsers();
+
+  const [requestData, setRequestData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState(null);
+  const inFlight = useRef(false);
+
+  useEffect(() => {
+    if (!paymentRequestId) {
+      setError('請求IDが指定されていません。リンクを確認してください。');
+      setLoading(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    setLoading(true);
+    setError(null);
+
+    (async () => {
+      try {
+        const request = await getPaymentRequest(paymentRequestId, controller.signal);
+        if (!controller.signal.aborted) setRequestData(request);
+      } catch (err) {
+        if (controller.signal.aborted) return;
+        setError(
+          err instanceof Error ? err.message : '請求情報の読み込みに失敗しました。'
+        );
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      }
+    })();
+
+    return () => controller.abort();
+  }, [paymentRequestId]);
+
+  const isPaid = Boolean(
+    requestData &&
+      (requestData.paidAt ||
+        requestData.payerAccountNumber ||
+        requestData.transferId != null)
+  );
+
+  const isOwnRequest = currentUser?.accountNumber === requestData?.requesterAccountNumber;
+  const balanceError = !Number.isSafeInteger(currentUser?.balance) ? '残高を確認できません。' :
+    requestData && requestData.amount > currentUser.balance ? '残高が不足しています。' : '';
+
+  const handlePay = async () => {
+    if (!requestData || inFlight.current || isPaid || isOwnRequest || balanceError) return;
+
+    const effectivePayerAccount = currentUser?.accountNumber;
+
+    if (!effectivePayerAccount) {
+      setError('支払元の口座情報が確認できません。ログイン状態を確認してください。');
+      return;
+    }
+
+    inFlight.current = true;
+    setSubmitting(true);
+    setError(null);
+
+    try {
+      const saved = await payPaymentRequest(paymentRequestId, effectivePayerAccount);
+      refreshUsers().catch(() => {});
+      navigate(
+        `/pay/${encodeURIComponent(saved.paymentRequestId)}/complete`,
+        { replace: true }
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : '支払い処理に失敗しました。'
+      );
+      refreshUsers().catch(() => {});
+      // 通信が途切れた場合や別ユーザが先に支払った場合もDBの結果を再取得する。
+      try {
+        const latest = await getPaymentRequest(paymentRequestId);
+        setRequestData(latest);
+        if (latest.paidAt && latest.transferId != null && latest.payerAccountNumber === effectivePayerAccount) {
+          navigate(`/pay/${encodeURIComponent(paymentRequestId)}/complete`, { replace: true });
+        }
+      } catch { /* 元のエラーを残す */ }
+    } finally {
+      inFlight.current = false;
+      setSubmitting(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <main className="pay-page">
+        <section className="pay-card" aria-busy="true">
+          <div className="pay-skeleton pay-skeleton--sm" />
+          <div className="pay-skeleton pay-skeleton--lg" />
+          <div className="pay-skeleton" />
+        </section>
+      </main>
+    );
+  }
+
+  if (error && !requestData) {
+    return (
+      <main className="pay-page">
+        <section className="pay-card">
+          <div className="pay-alert" role="alert">
+            {error}
+          </div>
+          <button
+            className="pay-btn"
+            type="button"
+            onClick={() => navigate('/', { replace: true })}
+          >
+            トップ画面に戻る
+          </button>
+        </section>
+      </main>
+    );
+  }
+
+  if (!requestData) return null;
+
+  const requesterDisplay =
+    requestData.requester?.name ||
+    `口座 ${maskAccount(requestData.requesterAccountNumber)}`;
+
+  return (
+    <main className="pay-page">
+      <section className="pay-card">
+        <div className="pay-top">
+          <span className="pay-id">ID: {requestData.paymentRequestId}</span>
+          <span className={`pay-badge ${isPaid ? 'is-paid' : ''}`}>
+            {isPaid ? '支払い済み' : '未払い'}
+          </span>
+        </div>
+
+        <header className="pay-requester">
+          <div className="pay-avatar" aria-hidden="true">
+            <UserIcon user={requestData.requester} />
+          </div>
+          <p className="pay-label">請求元</p>
+          <h1 className="pay-name">{requesterDisplay}</h1>
+          <p className="pay-sub">
+            口座番号: {maskAccount(requestData.requesterAccountNumber)}
+          </p>
+        </header>
+
+        <div className="pay-amount-box">
+          <p className="pay-amount-label">請求金額</p>
+          <p className="pay-amount">{formatYen(requestData.amount)}</p>
+        </div>
+
+        <div className="pay-message-box">
+          <p className="pay-message-title">メッセージ</p>
+          <p className="pay-message">
+            {requestData.message || 'メッセージはありません'}
+          </p>
+        </div>
+
+        <dl className="pay-meta">
+          <div className="pay-meta-row">
+            <dt>支払元</dt>
+            <dd>{currentUser?.name}</dd>
+          </div>
+          <div className="pay-meta-row">
+            <dt>現在の残高</dt>
+            <dd>{formatYen(currentUser?.balance ?? 0)}</dd>
+          </div>
+          <div className="pay-meta-row">
+            <dt>請求作成日時</dt>
+            <dd>{formatDateTime(requestData.createdAt)}</dd>
+          </div>
+          {isPaid && (
+            <div className="pay-meta-row">
+              <dt>支払い日時</dt>
+              <dd>{formatDateTime(requestData.paidAt)}</dd>
+            </div>
+          )}
+        </dl>
+
+        {(error || (!isPaid && (isOwnRequest || balanceError))) && (
+          <div className="pay-alert" role="alert">
+            {error || (isOwnRequest ? '自分の請求には支払えません。別のユーザーでリンクを開いてください。' : balanceError)}
+          </div>
+        )}
+
+        {isPaid ? (
+          <>
+            <div className="pay-alert is-paid" role="status">
+              この請求はすでに支払い済みです（送金ID: {requestData.transferId ?? '-'}）。
+            </div>
+            <button className="pay-btn" type="button" disabled>
+              支払い済み
+            </button>
+          </>
+        ) : (
+          <button
+            className="pay-btn"
+            type="button"
+            disabled={submitting || isOwnRequest || Boolean(balanceError)}
+            onClick={handlePay}
+          >
+            {submitting && <span className="pay-spinner" aria-hidden="true" />}
+            {submitting
+              ? '支払い情報を保存中...'
+              : `${formatYen(requestData.amount)} を支払う`}
+          </button>
+        )}
+      </section>
+    </main>
+  );
+}

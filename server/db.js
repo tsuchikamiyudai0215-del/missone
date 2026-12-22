@@ -4,12 +4,13 @@
 // SQL を書くのはこのファイルだけにする。
 
 import { DatabaseSync } from 'node:sqlite';
+import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { validateAmount } from '../src/utils.js';
 import { seedBanks, seedUsers } from './seed.js';
 
 // テーブルの形を変えたら 1 増やす。次の起動時に、古い DB がダミーデータで作り直される
-const SCHEMA_VERSION = 3;
+const SCHEMA_VERSION = 6;
 
 // timeout: 他のプログラムが DB を使っているとき、すぐ失敗せずに最大 5 秒待つ
 const db = new DatabaseSync(fileURLToPath(new URL('./data.db', import.meta.url)), { timeout: 5000 });
@@ -37,6 +38,18 @@ const CREATE_TABLES = `
     fromAccountNumber TEXT NOT NULL REFERENCES users(accountNumber),      -- 送金元
     toAccountNumber   TEXT NOT NULL REFERENCES users(accountNumber),      -- 送金先
     message           TEXT NOT NULL DEFAULT ''                            -- メッセージ(任意)
+  );
+
+  -- 請求情報(主キー: 請求ID。1請求につき1人が支払い可能、未払い時は支払関連項目が NULL)
+  CREATE TABLE paymentRequests (
+    paymentRequestId       TEXT PRIMARY KEY NOT NULL,                      -- 請求ID
+    amount                 INTEGER NOT NULL CHECK (amount > 0),            -- 請求金額
+    message                TEXT NOT NULL DEFAULT '',                       -- メッセージ(任意)
+    requesterAccountNumber TEXT NOT NULL REFERENCES users(accountNumber),  -- 請求者の口座番号
+    createdAt              TEXT NOT NULL,                                  -- 請求作成日時
+    payerAccountNumber     TEXT REFERENCES users(accountNumber),           -- 支払者の口座番号(未払い時は NULL)
+    transferId             INTEGER UNIQUE REFERENCES transfers(transferId),-- 対応する送金取引ID(未払い時は NULL)
+    paidAt                 TEXT                                            -- 支払い日時(未払い時は NULL)
   );
 `;
 
@@ -67,10 +80,15 @@ function transaction(work) {
   }
 }
 
-/** ユーザーと取引情報のテーブルを作り直して、ダミーデータを入れる(今までのデータは消える) */
+/** ユーザー・取引情報・請求関連のテーブルを作り直して、ダミーデータを入れる(今までのデータは消える) */
 export function resetData() {
   transaction(() => {
-    db.exec('DROP TABLE IF EXISTS transfers; DROP TABLE IF EXISTS users;');
+    db.exec(`
+      DROP TABLE IF EXISTS requestPayments;
+      DROP TABLE IF EXISTS paymentRequests;
+      DROP TABLE IF EXISTS transfers;
+      DROP TABLE IF EXISTS users;
+    `);
     db.exec(CREATE_TABLES);
     const insert = db.prepare(`
       INSERT INTO users
@@ -98,8 +116,84 @@ function getUser(accountNumber) {
   return db.prepare('SELECT * FROM users WHERE accountNumber = ?').get(accountNumber);
 }
 
+function formatPaymentRequestRow(row) {
+  if (!row) return null;
+  const payer = row.payerAccountNumber
+    ? {
+        accountNumber: row.payerAccountNumber,
+        name: row.payerName ?? '',
+        icon: row.payerIcon ?? '',
+      }
+    : null;
+  return {
+    paymentRequestId: row.paymentRequestId,
+    amount: row.amount,
+    message: row.message,
+    requesterAccountNumber: row.requesterAccountNumber,
+    requester: {
+      accountNumber: row.requesterAccountNumber,
+      name: row.requesterName ?? '',
+      icon: row.requesterIcon ?? '',
+    },
+    createdAt: row.createdAt,
+    payerAccountNumber: row.payerAccountNumber,
+    transferId: row.transferId,
+    paidAt: row.paidAt,
+    payer,
+  };
+}
+
+const SELECT_PAYMENT_REQUESTS = `
+  SELECT
+    pr.paymentRequestId,
+    pr.amount,
+    pr.message,
+    pr.requesterAccountNumber,
+    pr.createdAt,
+    pr.payerAccountNumber,
+    pr.transferId,
+    pr.paidAt,
+    requester.name AS requesterName,
+    requester.icon AS requesterIcon,
+    payer.name AS payerName,
+    payer.icon AS payerIcon
+  FROM paymentRequests pr
+  LEFT JOIN users requester ON requester.accountNumber = pr.requesterAccountNumber
+  LEFT JOIN users payer ON payer.accountNumber = pr.payerAccountNumber
+`;
+
+/** 請求の一覧を新しい順で返す(口座番号を指定するとその人の請求だけに絞る) */
+export function getPaymentRequests(requesterAccountNumber) {
+  const rows = requesterAccountNumber
+    ? db
+        .prepare(
+          `${SELECT_PAYMENT_REQUESTS}
+           WHERE pr.requesterAccountNumber = ?
+           ORDER BY pr.createdAt DESC, pr.rowid DESC`,
+        )
+        .all(requesterAccountNumber)
+    : db
+        .prepare(
+          `${SELECT_PAYMENT_REQUESTS}
+           ORDER BY pr.createdAt DESC, pr.rowid DESC`,
+        )
+        .all();
+  return rows.map(formatPaymentRequestRow);
+}
+
+/** 請求 1 件の詳細を返す(なければ null) */
+export function getPaymentRequest(paymentRequestId) {
+  const row = db
+    .prepare(
+      `${SELECT_PAYMENT_REQUESTS}
+       WHERE pr.paymentRequestId = ?`,
+    )
+    .get(paymentRequestId);
+  return formatPaymentRequestRow(row);
+}
+
 /** 入力や残高の問題で送金できないときのエラー(画面にそのまま表示してよい文) */
-export class TransferError extends Error {}
+export class TransferError extends Error { }
 
 /**
  * 送金する:自分の残高を減らし、相手の残高を増やし、取引情報を残す。
@@ -133,6 +227,70 @@ export function transfer({ requestId, fromAccountNumber, toAccountNumber, amount
       `INSERT INTO transfers (requestId, amount, createdAt, fromAccountNumber, toAccountNumber, message)
        VALUES (?, ?, ?, ?, ?, ?)`,
     ).run(requestId, amount, new Date().toISOString(), from.accountNumber, to.accountNumber, message);
+  });
+}
+
+// 請求IDは送金の受付番号(requestId)とは別物。
+export class PaymentRequestError extends Error {}
+
+/** 請求を作る。残高や送金履歴は更新しない。 */
+export function createPaymentRequest({ amount, message = '', requesterAccountNumber }) {
+  if (!Number.isSafeInteger(amount) || amount < 1) {
+    throw new PaymentRequestError('1円以上の有効な金額を入力してください。');
+  }
+  if (typeof message !== 'string' || message.trim().length > 100) {
+    throw new PaymentRequestError('メッセージは100文字以内で入力してください。');
+  }
+  if (typeof requesterAccountNumber !== 'string' || !requesterAccountNumber) {
+    throw new PaymentRequestError('請求者を確認できません。');
+  }
+
+  return transaction(() => {
+    if (!getUser(requesterAccountNumber)) {
+      throw new PaymentRequestError('請求者が見つかりません。');
+    }
+    const paymentRequestId = randomUUID();
+    const createdAt = new Date().toISOString();
+    db.prepare(
+      'INSERT INTO paymentRequests (paymentRequestId, amount, message, requesterAccountNumber, createdAt) VALUES (?, ?, ?, ?, ?)',
+    ).run(paymentRequestId, amount, message.trim(), requesterAccountNumber, createdAt);
+    return getPaymentRequest(paymentRequestId);
+  });
+}
+
+/** 1件の請求に対する支払い。残高・取引・請求状態を同時に更新する。 */
+export function payPaymentRequest({ paymentRequestId, payerAccountNumber }) {
+  if (typeof paymentRequestId !== 'string' || !paymentRequestId || paymentRequestId.length > 100 ||
+      typeof payerAccountNumber !== 'string' || !payerAccountNumber) {
+    throw new PaymentRequestError('支払い情報が正しくありません。');
+  }
+  return transaction(() => {
+    const request = getPaymentRequest(paymentRequestId);
+    if (!request) throw Object.assign(new PaymentRequestError('請求が見つかりません。'), { status: 404 });
+    if (request.paidAt || request.transferId !== null || request.payerAccountNumber !== null) {
+      // 同じ支払者からの再送は成功済みとして返す。残高は二度変更しない。
+      if (request.payerAccountNumber === payerAccountNumber && request.paidAt && request.transferId !== null) return request;
+      throw Object.assign(new PaymentRequestError('この請求はすでに支払い済みです。'), { status: 409 });
+    }
+    const payer = getUser(payerAccountNumber);
+    const requester = getUser(request.requesterAccountNumber);
+    if (!payer || !requester) throw new PaymentRequestError('ユーザーが見つかりません。');
+    if (payer.accountNumber === requester.accountNumber) throw new PaymentRequestError('自分の請求には支払えません。');
+    const { error } = validateAmount(String(request.amount), payer.balance);
+    if (error) throw new PaymentRequestError(error);
+    if (!Number.isSafeInteger(requester.balance + request.amount)) throw new PaymentRequestError('受取先の残高上限を超えています。');
+
+    const paidAt = new Date().toISOString();
+    const addBalance = db.prepare('UPDATE users SET balance = balance + ? WHERE accountNumber = ?');
+    addBalance.run(-request.amount, payer.accountNumber);
+    addBalance.run(request.amount, requester.accountNumber);
+    const result = db.prepare(`INSERT INTO transfers
+      (requestId, amount, createdAt, fromAccountNumber, toAccountNumber, message)
+      VALUES (?, ?, ?, ?, ?, ?)`)
+      .run(randomUUID(), request.amount, paidAt, payer.accountNumber, requester.accountNumber, request.message);
+    db.prepare(`UPDATE paymentRequests SET payerAccountNumber = ?, transferId = ?, paidAt = ?
+      WHERE paymentRequestId = ?`).run(payer.accountNumber, result.lastInsertRowid, paidAt, paymentRequestId);
+    return getPaymentRequest(paymentRequestId);
   });
 }
 
