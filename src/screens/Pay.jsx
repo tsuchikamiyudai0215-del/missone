@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import './Pay.css';
 
-const API_BASE = '/api/payment-requests';
+const DEFAULT_API_BASE = '/api/payment-requests';
 
 function formatYen(amount) {
   return `¥${Number(amount).toLocaleString('ja-JP')}`;
@@ -47,9 +47,14 @@ function isPaymentRequestRecord(value) {
 export default function PayRequest({
   payerAccountNumber,
   completePath = '/complete',
+  apiBase = DEFAULT_API_BASE,
 }) {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+
+  const normalizedApiBase = useMemo(() => {
+    return (apiBase || DEFAULT_API_BASE).replace(/\/+$/, '');
+  }, [apiBase]);
 
   const paymentRequestId = useMemo(() => {
     return (
@@ -79,7 +84,7 @@ export default function PayRequest({
     (async () => {
       try {
         const res = await fetch(
-          `${API_BASE}/${encodeURIComponent(paymentRequestId)}`,
+          `${normalizedApiBase}/${encodeURIComponent(paymentRequestId)}`,
           {
             method: 'GET',
             headers: { Accept: 'application/json' },
@@ -107,6 +112,8 @@ export default function PayRequest({
           requesterAccountNumber: raw.requesterAccountNumber,
           requesterName:
             typeof raw.requesterName === 'string' ? raw.requesterName : undefined,
+          requesterIcon:
+            typeof raw.requesterIcon === 'string' ? raw.requesterIcon : '',
           createdAt: raw.createdAt,
           payerAccountNumber: raw.payerAccountNumber ?? null,
           transferId: raw.transferId ?? null,
@@ -127,7 +134,7 @@ export default function PayRequest({
     })();
 
     return () => controller.abort();
-  }, [paymentRequestId]);
+  }, [paymentRequestId, normalizedApiBase]);
 
   const isPaid = Boolean(
     requestData &&
@@ -139,6 +146,14 @@ export default function PayRequest({
   const handlePay = async () => {
     if (!requestData || submitting || isPaid) return;
 
+    const effectivePayerAccount =
+      payerAccountNumber ?? window.__CURRENT_ACCOUNT_NUMBER__ ?? null;
+
+    if (!effectivePayerAccount) {
+      setError('支払元の口座情報が確認できません。ログイン状態を確認してください。');
+      return;
+    }
+
     setSubmitting(true);
     setError(null);
 
@@ -146,7 +161,7 @@ export default function PayRequest({
 
     try {
       const res = await fetch(
-        `${API_BASE}/${encodeURIComponent(requestData.paymentRequestId)}/pay`,
+        `${normalizedApiBase}/${encodeURIComponent(requestData.paymentRequestId)}/pay`,
         {
           method: 'POST',
           headers: {
@@ -155,25 +170,35 @@ export default function PayRequest({
           },
           credentials: 'include',
           body: JSON.stringify({
-            payerAccountNumber: payerAccountNumber ?? null,
+            payerAccountNumber: effectivePayerAccount,
+            requestId: idempotencyKey,
             idempotencyKey,
           }),
         }
       );
 
-      if (res.status === 409) {
-        throw new Error('この請求はすでに支払い済みです。');
-      }
-      if (!res.ok) {
-        throw new Error(`支払い情報の保存に失敗しました（HTTP ${res.status}）。`);
+      let payload = null;
+      try {
+        payload = await res.json();
+      } catch {
+        payload = null;
       }
 
-      const saved = await res.json();
+      if (res.status === 409) {
+        throw new Error(payload?.message || 'この請求はすでに支払い済みです。');
+      }
+      if (!res.ok) {
+        throw new Error(
+          payload?.message || `支払い情報の保存に失敗しました（HTTP ${res.status}）。`
+        );
+      }
+
+      const saved = payload && typeof payload === 'object' ? payload : {};
       const merged = {
         ...requestData,
         ...saved,
         payerAccountNumber:
-          saved.payerAccountNumber ?? payerAccountNumber ?? requestData.payerAccountNumber,
+          saved.payerAccountNumber ?? effectivePayerAccount ?? requestData.payerAccountNumber,
         transferId: saved.transferId ?? requestData.transferId,
         paidAt: saved.paidAt ?? new Date().toISOString(),
       };
@@ -229,7 +254,8 @@ export default function PayRequest({
   const requesterDisplay =
     requestData.requesterName ||
     `口座 ${maskAccount(requestData.requesterAccountNumber)}`;
-  const avatarInitial = requesterDisplay.trim().charAt(0) || '請';
+  const avatarContent =
+    requestData.requesterIcon || requesterDisplay.trim().charAt(0) || '請';
 
   return (
     <main className="pay-page">
@@ -243,7 +269,7 @@ export default function PayRequest({
 
         <header className="pay-requester">
           <div className="pay-avatar" aria-hidden="true">
-            {avatarInitial}
+            {avatarContent}
           </div>
           <p className="pay-label">請求元</p>
           <h1 className="pay-name">{requesterDisplay}</h1>
