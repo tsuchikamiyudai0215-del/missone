@@ -1,0 +1,52 @@
+.complete-screen {
+  min-height: 100vh;
+  padding: 28px 24px 40px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  background-color: #f7f7f7;
+  font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic", sans-serif;
+  color: #333;
+}
+
+.check-circle {
+  margin-bottom: 24px;
+}
+
+.check-path {
+  stroke-dasharray: 60;
+  stroke-dashoffset: 60;
+  animation: draw-check 0.5s ease forwards;
+}
+
+@keyframes draw-check {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.complete-text {
+  font-size: 18px;
+  font-weight: 500;
+  color: #333;
+  margin-bottom: 42px;
+}
+
+.btn-secondary {
+  width: 100%;
+  max-width: 240px;
+  padding: 13px 20px;
+  background-color: #fff;
+  border: 1.5px solid #d0d0d0;
+  border-radius: 10px;
+  color: #333;
+  font-size: 17px;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.btn-secondary:hover {
+  background-color: #efefef;
+}
