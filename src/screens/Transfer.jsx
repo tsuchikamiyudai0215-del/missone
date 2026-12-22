@@ -7,6 +7,7 @@ import { validateAmount } from '../utils.js';
 import RecipientHeader from '../components/RecipientHeader.jsx';
 import TransferLimit from '../components/TransferLimit.jsx';
 import AmountInput from '../components/AmountInput.jsx';
+import MessageInput from '../components/MessageInput.jsx'; // 追加
 import TransferButton from '../components/TransferButton.jsx';
 import TransferErrorDialog from '../components/TransferErrorDialog.jsx';
 import './Transfer.css';
@@ -64,6 +65,7 @@ function TransferScreen({ userId }) {
 function TransferForm({ recipient, balance }) {
   const { transfer, refreshUsers } = useUsers();
   const [amount, setAmount] = useState('');
+  const [message, setMessage] = useState(''); // 追加
   const [sending, setSending] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [balanceReady, setBalanceReady] = useState(true);
@@ -91,16 +93,20 @@ function TransferForm({ recipient, balance }) {
     if (inFlight.current || disabled) return;
     const result = validateAmount(amount, balance);
     if (result.amount === null) return;
+    const trimmedMessage = message.trim(); // 追加
     inFlight.current = true;
     setSending(true);
     try {
-      await transfer(recipient.accountNumber, result.amount);
+      await transfer(recipient.accountNumber, result.amount, trimmedMessage); // 追加
       // APIが成功したときだけ送金完了画面へ移動する。
       navigate('/complete', { state: {
-        to: recipient.id, toAccountNumber: recipient.accountNumber, amount: result.amount,
+        to: recipient.id,
+        toAccountNumber: recipient.accountNumber,
+        amount: result.amount,
+        message: trimmedMessage, // 追加
       }, replace: true });
     } catch (error) {
-      // 送金画面にとどまり、入力金額を保持したままDBの最新残高を取得する。
+      // 送金画面にとどまり、入力金額・メッセージを保持したままDBの最新残高を取得する。
       const refreshed = await refreshBalance();
       setPopup((error.message || '送金できませんでした。') +
         (refreshed ? '' : ' 最新残高の再取得にも失敗しました。'));
@@ -123,6 +129,12 @@ function TransferForm({ recipient, balance }) {
         {!balanceReady && !refreshing && <button type="button" className="transfer-retry"
           onClick={refreshBalance}>残高を再取得</button>}
         <AmountInput value={amount} onChange={setAmount} error={balanceReady ? error : ''} disabled={sending || refreshing} />
+        <MessageInput
+          value={message}
+          onChange={setMessage}
+          disabled={sending || refreshing}
+          maxLength={100}
+        /> {/* 追加 */}
         <TransferButton disabled={disabled} onClick={handleTransfer} />
         {sending && <p role="status">送金処理中…</p>}
       </div>
