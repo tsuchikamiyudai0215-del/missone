@@ -1,0 +1,42 @@
+.request-status-heading {
+  margin-bottom: var(--space);
+}
+
+.request-status-heading h1 {
+  margin: var(--space-s) 0 0;
+}
+
+.request-status-back {
+  display: inline-block;
+  color: var(--color-main-dark);
+  padding: var(--space-s) 0;
+  font-size: var(--font-m);
+  text-decoration: none;
+}
+
+.request-status-back:hover {
+  text-decoration: underline;
+}
+
+.request-status-message {
+  margin: var(--space) 0;
+  color: var(--color-sub-text);
+  font-size: var(--font-m);
+}
+
+.request-status-error {
+  display: grid;
+  gap: var(--space-s);
+}
+
+.request-status-retry {
+  display: block;
+  min-height: 44px;
+  border: 1px solid var(--color-main);
+  border-radius: var(--radius);
+  background: var(--color-bg);
+  color: var(--color-main);
+  padding: var(--space-s) var(--space);
+  font: inherit;
+  cursor: pointer;
+}

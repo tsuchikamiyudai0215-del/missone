@@ -1,0 +1,88 @@
+.request-link-card {
+  display: grid;
+  gap: var(--space);
+}
+.request-link-card-success {
+  margin: var(--space-s) auto 0;
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border: 2px solid var(--color-main);
+  color: var(--color-main);
+  border-radius: 50%;
+  font-size: 36px;
+  font-weight: bold;
+}
+.request-link-card h2 {
+  font-size: 18px;
+  text-align: center;
+  margin: 0;
+}
+.request-link-card-details {
+  margin: 0;
+  padding: var(--space) var(--space);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-bg-card);
+}
+.request-link-card-details div {
+  display: grid;
+  grid-template-columns: 6em minmax(0, 1fr);
+  gap: var(--space-s);
+  align-items: baseline;
+  padding: var(--space-s) 0;
+  border-bottom: 1px solid var(--color-border);
+}
+.request-link-card-details div:last-child { border-bottom: 0; }
+.request-link-card-details dt { color: var(--color-sub-text); font-size: var(--font-m); }
+.request-link-card-details dd {
+  margin: 0;
+  text-align: right;
+  font-weight: bold;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.request-link-card-amount { font-size: var(--font-xl); font-variant-numeric: tabular-nums; }
+.request-link-card-copy { display: grid; gap: var(--space-s); }
+.request-link-card-copy label { font-weight: bold; font-size: var(--font-m); }
+.request-link-card-copy input {
+  width: 100%;
+  min-height: 48px;
+  border-radius: var(--radius);
+  border: 1px solid var(--color-border);
+  background: var(--color-bg-card);
+  color: var(--color-text);
+  padding: var(--space-s);
+  font: inherit;
+  font-size: var(--font-m);
+}
+.request-link-card-copy button {
+  min-height: 52px;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--color-main);
+  color: var(--color-bg);
+  font: inherit;
+  font-weight: bold;
+  cursor: pointer;
+}
+.request-link-card-copy button:hover { background: var(--color-main-dark); }
+.request-link-card-copy p { color: var(--color-sub-text); font-size: var(--font-m); margin: 0; }
+.request-link-card-label { font-weight: bold; font-size: var(--font-m); }
+.request-link-card-url {
+  display: block;
+  padding: var(--space);
+  min-height: 48px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  color: var(--color-main-dark);
+  background: var(--color-bg-card);
+  font-size: var(--font-m);
+  overflow-wrap: anywhere;
+  text-decoration: underline;
+}
+.request-link-card-url:focus-visible {
+  outline: 2px solid var(--color-main);
+  outline-offset: 2px;
+}
