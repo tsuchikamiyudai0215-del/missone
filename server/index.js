@@ -15,7 +15,7 @@
 //       ダミーデータで動かす開発用で、このまま一般公開してはいけない。
 
 import express from 'express';
-import { getUsers, transfer, TransferError, createPaymentRequest, getPaymentRequest, getPaymentRequests, payPaymentRequest, PaymentRequestError } from './db.js';
+import { getUsers, transfer, TransferError, createPaymentRequest, getPaymentRequest, getPaymentRequests, payPaymentRequest, PaymentRequestError, reissuePaymentRequest, getRequestNotices, markNoticeSeen } from './db.js';
 
 const PORT = 3000; // 変えるときは vite.config.js の proxy も直す
 
@@ -101,6 +101,43 @@ app.get('/api/requests/:paymentRequestId', (req, res) => {
   const request = getPaymentRequest(paymentRequestId);
   if (!request) return res.status(404).json({ error: '請求情報が見つかりません。' });
   res.set('Cache-Control', 'no-store').json({ request });
+});
+
+function sendPaymentRequestError(res, error) {
+  if (!(error instanceof PaymentRequestError)) throw error;
+  res.status(error.status ?? 400).json({ error: error.message });
+}
+
+// 期限切れの請求を再発行する { requesterAccountNumber } → 新しい請求を返す
+app.post('/api/payment-requests/:paymentRequestId/reissue', (req, res) => {
+  try {
+    const paymentRequest = reissuePaymentRequest({
+      paymentRequestId: req.params.paymentRequestId,
+      requesterAccountNumber: req.body?.requesterAccountNumber,
+    });
+    res.status(201).json({ paymentRequest });
+  } catch (error) {
+    sendPaymentRequestError(res, error);
+  }
+});
+
+// 請求した人への通知(48時間たっても未払い・72時間で期限切れ)のうち、まだ見ていないもの
+app.get('/api/request-notices', (req, res) => {
+  res.set('Cache-Control', 'no-store').json({ notices: getRequestNotices(String(req.query.requesterAccountNumber ?? '')) });
+});
+
+// 通知を見たことを記録する { requesterAccountNumber, kind }
+app.post('/api/request-notices/:paymentRequestId/seen', (req, res) => {
+  try {
+    markNoticeSeen({
+      paymentRequestId: req.params.paymentRequestId,
+      requesterAccountNumber: req.body?.requesterAccountNumber,
+      kind: req.body?.kind,
+    });
+    res.json({ ok: true });
+  } catch (error) {
+    sendPaymentRequestError(res, error);
+  }
 });
 
 // 予想外のエラー。詳しい内容はターミナルにだけ出す

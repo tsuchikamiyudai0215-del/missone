@@ -108,6 +108,26 @@ npm run db:reset
 4. 「自分の残高を減らす」「相手の残高を増やす」「履歴を残す」を 1 セットで行う(途中で失敗したら全部取り消す)
 5. 新しい残高を画面に返し、送金完了画面へ移動する
 
+### 請求リンクの期限
+
+| 発行からの時間 | 未払いのとき |
+|---|---|
+| 48 時間 | 請求した人への通知(`reminder`)が 1 回だけ出る |
+| 72 時間 | リンクが無効になり、支払いを断る。請求した人への通知(`expired`)が 1 回だけ出る。再発行できる |
+
+- 期限は保存せず、作成日時からそのつど計算する。支払いの直前にもサーバーで確かめる
+- 短い時間で確認するときは、`.env` に `REQUEST_HOUR_MS=1000` と書いて起動し直す(48 秒で通知、72 秒で無効)
+
+画面からは `src/store/paymentRequests.js` の関数を使う。
+
+| 関数 | できること |
+|---|---|
+| `getPaymentRequest(番号)` | 請求 1 件。`isExpired`(期限切れ)、`isReminderDue`(48 時間経過)、`expiresAt`(期限)、`expiresInMs`(残りミリ秒)、`reissuedAs`(再発行先の番号。なければ null)が付く |
+| `getRequestNotices(自分の口座番号)` | まだ見ていない通知の一覧。`{ kind, paymentRequestId, amount, message }` |
+| `markNoticeSeen(通知, 自分の口座番号)` | 通知を見たことにする。次からは出ない |
+| `reissuePaymentRequest(番号, 自分の口座番号)` | 期限切れの請求を作り直し、新しい請求を返す |
+| `getShareText(請求)` | コピー用の文(誰から・いくら・期限・リンク) |
+
 ### API
 
 | 依頼 | 内容 |
@@ -117,7 +137,10 @@ npm run db:reset
 | `POST /api/payment-requests` | `amount`, `message`, `requesterAccountNumber` から請求を作り、`{ paymentRequest }` を返す |
 | `GET /api/payment-requests/:paymentRequestId` | 請求IDから `{ paymentRequest }` を返す |
 | `GET /api/payment-requests?requesterAccountNumber=番号` | 請求者の一覧を `{ paymentRequests }` で返す |
-| `POST /api/payment-requests/:paymentRequestId/pay` | `payerAccountNumber` を受け取り、DB上の金額と残高で検証する。残高・取引・請求状態を一括更新し `{ paymentRequest }` を返す。同一支払者の再送は更新せず既存の結果を返す |
+| `POST /api/payment-requests/:paymentRequestId/pay` | `payerAccountNumber` を受け取り、DB上の金額と残高で検証する。残高・取引・請求状態を一括更新し `{ paymentRequest }` を返す。同一支払者の再送は更新せず既存の結果を返す。72時間を過ぎた請求は 410 で断る |
+| `POST /api/payment-requests/:paymentRequestId/reissue` | `requesterAccountNumber` を受け取り、期限切れの請求を作り直して新しい `{ paymentRequest }` を返す |
+| `GET /api/request-notices?requesterAccountNumber=番号` | 請求した人がまだ見ていない通知を `{ notices }` で返す |
+| `POST /api/request-notices/:paymentRequestId/seen` | `requesterAccountNumber` と `kind`(`reminder` / `expired`)を受け取り、通知を見たことにする |
 
 請求の結合テストは、`/?user=u1` で請求を作り、共有用リンクの末尾に `?user=u2` を付けて別のユーザーで開く。支払い後、`/?user=u1` に戻り請求履歴で支払い済みになったことを確認する。ローカルの開発用DBを使うため、別PCには共有リンクだけではデータが届かない。
 

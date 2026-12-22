@@ -10,7 +10,13 @@ import { validateAmount } from '../src/utils.js';
 import { seedBanks, seedUsers } from './seed.js';
 
 // テーブルの形を変えたら 1 増やす。次の起動時に、古い DB がダミーデータで作り直される
-const SCHEMA_VERSION = 6;
+const SCHEMA_VERSION = 7;
+
+// 請求リンクの期限。48時間で「まだ払われていない」と知らせ、72時間で無効にする。
+// 動作確認で短くしたいときは、.env に REQUEST_HOUR_MS=1000 と書く(1時間を1秒にする)
+const HOUR = Number(process.env.REQUEST_HOUR_MS) || 60 * 60 * 1000;
+const REMIND_AFTER = 48 * HOUR;
+const EXPIRE_AFTER = 72 * HOUR;
 
 // timeout: 他のプログラムが DB を使っているとき、すぐ失敗せずに最大 5 秒待つ
 const db = new DatabaseSync(fileURLToPath(new URL('./data.db', import.meta.url)), { timeout: 5000 });
@@ -49,7 +55,10 @@ const CREATE_TABLES = `
     createdAt              TEXT NOT NULL,                                  -- 請求作成日時
     payerAccountNumber     TEXT REFERENCES users(accountNumber),           -- 支払者の口座番号(未払い時は NULL)
     transferId             INTEGER UNIQUE REFERENCES transfers(transferId),-- 対応する送金取引ID(未払い時は NULL)
-    paidAt                 TEXT                                            -- 支払い日時(未払い時は NULL)
+    paidAt                 TEXT,                                           -- 支払い日時(未払い時は NULL)
+    reissuedAs             TEXT REFERENCES paymentRequests(paymentRequestId), -- 再発行した先の請求ID
+    reminderSeenAt         TEXT,                                           -- 48時間の通知を見た日時
+    expirySeenAt           TEXT                                            -- 72時間(期限切れ)の通知を見た日時
   );
 `;
 
@@ -116,6 +125,19 @@ function getUser(accountNumber) {
   return db.prepare('SELECT * FROM users WHERE accountNumber = ?').get(accountNumber);
 }
 
+/** 期限の状態。保存はせず、作成日時からそのつど計算する */
+function getDeadline(row) {
+  const createdAt = Date.parse(row.createdAt);
+  const elapsed = Date.now() - createdAt;
+  const isUnpaid = row.paidAt === null;
+  return {
+    expiresAt: new Date(createdAt + EXPIRE_AFTER).toISOString(),
+    expiresInMs: Math.max(0, EXPIRE_AFTER - elapsed),
+    isReminderDue: isUnpaid && elapsed >= REMIND_AFTER && elapsed < EXPIRE_AFTER,
+    isExpired: isUnpaid && elapsed >= EXPIRE_AFTER,
+  };
+}
+
 function formatPaymentRequestRow(row) {
   if (!row) return null;
   const payer = row.payerAccountNumber
@@ -140,6 +162,8 @@ function formatPaymentRequestRow(row) {
     transferId: row.transferId,
     paidAt: row.paidAt,
     payer,
+    reissuedAs: row.reissuedAs,
+    ...getDeadline(row),
   };
 }
 
@@ -153,6 +177,7 @@ const SELECT_PAYMENT_REQUESTS = `
     pr.payerAccountNumber,
     pr.transferId,
     pr.paidAt,
+    pr.reissuedAs,
     requester.name AS requesterName,
     requester.icon AS requesterIcon,
     payer.name AS payerName,
@@ -249,13 +274,66 @@ export function createPaymentRequest({ amount, message = '', requesterAccountNum
     if (!getUser(requesterAccountNumber)) {
       throw new PaymentRequestError('請求者が見つかりません。');
     }
-    const paymentRequestId = randomUUID();
-    const createdAt = new Date().toISOString();
-    db.prepare(
-      'INSERT INTO paymentRequests (paymentRequestId, amount, message, requesterAccountNumber, createdAt) VALUES (?, ?, ?, ?, ?)',
-    ).run(paymentRequestId, amount, message.trim(), requesterAccountNumber, createdAt);
-    return getPaymentRequest(paymentRequestId);
+    return getPaymentRequest(insertPaymentRequest({ amount, message: message.trim(), requesterAccountNumber }));
   });
+}
+
+function insertPaymentRequest({ amount, message, requesterAccountNumber }) {
+  const paymentRequestId = randomUUID();
+  db.prepare(
+    'INSERT INTO paymentRequests (paymentRequestId, amount, message, requesterAccountNumber, createdAt) VALUES (?, ?, ?, ?, ?)',
+  ).run(paymentRequestId, amount, message, requesterAccountNumber, new Date().toISOString());
+  return paymentRequestId;
+}
+
+function getOwnPaymentRequest(paymentRequestId, requesterAccountNumber) {
+  const request = getPaymentRequest(paymentRequestId);
+  if (!request) throw Object.assign(new PaymentRequestError('請求が見つかりません。'), { status: 404 });
+  if (request.requesterAccountNumber !== requesterAccountNumber) {
+    throw Object.assign(new PaymentRequestError('自分が作った請求だけ操作できます。'), { status: 403 });
+  }
+  return request;
+}
+
+/** 期限切れの請求を、同じ金額とメッセージの新しい請求として作り直す */
+export function reissuePaymentRequest({ paymentRequestId, requesterAccountNumber }) {
+  return transaction(() => {
+    const request = getOwnPaymentRequest(paymentRequestId, requesterAccountNumber);
+    // 2回押されても、新しい請求は1つだけにする
+    if (request.reissuedAs) return getPaymentRequest(request.reissuedAs);
+    if (!request.isExpired) throw new PaymentRequestError('期限切れの請求だけ再発行できます。');
+    const newId = insertPaymentRequest(request);
+    db.prepare('UPDATE paymentRequests SET reissuedAs = ? WHERE paymentRequestId = ?').run(newId, paymentRequestId);
+    return getPaymentRequest(newId);
+  });
+}
+
+// 通知の種類と、見たことを書いておく列
+const NOTICE_COLUMNS = { reminder: 'reminderSeenAt', expired: 'expirySeenAt' };
+
+/** 請求した人にまだ見せていない通知。48時間と72時間の両方を過ぎていたら、72時間の方だけを返す */
+export function getRequestNotices(requesterAccountNumber) {
+  return db
+    .prepare(
+      `SELECT * FROM paymentRequests
+       WHERE requesterAccountNumber = ? AND paidAt IS NULL AND reissuedAs IS NULL
+       ORDER BY createdAt`,
+    )
+    .all(requesterAccountNumber)
+    .flatMap((row) => {
+      const { isExpired, isReminderDue } = getDeadline(row);
+      const kind = isExpired ? 'expired' : isReminderDue ? 'reminder' : null;
+      if (!kind || row[NOTICE_COLUMNS[kind]] !== null) return [];
+      return [{ kind, paymentRequestId: row.paymentRequestId, amount: row.amount, message: row.message }];
+    });
+}
+
+/** 通知を見たことを記録する(次からは出さない) */
+export function markNoticeSeen({ paymentRequestId, requesterAccountNumber, kind }) {
+  if (!Object.hasOwn(NOTICE_COLUMNS, kind)) throw new PaymentRequestError('通知の種類が正しくありません。');
+  getOwnPaymentRequest(paymentRequestId, requesterAccountNumber);
+  db.prepare(`UPDATE paymentRequests SET ${NOTICE_COLUMNS[kind]} = ? WHERE paymentRequestId = ?`)
+    .run(new Date().toISOString(), paymentRequestId);
 }
 
 /** 1件の請求に対する支払い。残高・取引・請求状態を同時に更新する。 */
@@ -272,6 +350,8 @@ export function payPaymentRequest({ paymentRequestId, payerAccountNumber }) {
       if (request.payerAccountNumber === payerAccountNumber && request.paidAt && request.transferId !== null) return request;
       throw Object.assign(new PaymentRequestError('この請求はすでに支払い済みです。'), { status: 409 });
     }
+    // 画面を開いたまま期限を過ぎることもあるので、支払う直前にも確かめる
+    if (request.isExpired) throw Object.assign(new PaymentRequestError('この請求リンクは期限切れです。'), { status: 410 });
     const payer = getUser(payerAccountNumber);
     const requester = getUser(request.requesterAccountNumber);
     if (!payer || !requester) throw new PaymentRequestError('ユーザーが見つかりません。');
@@ -294,5 +374,18 @@ export function payPaymentRequest({ paymentRequestId, payerAccountNumber }) {
   });
 }
 
-// 初めて起動したとき、またはテーブルの形が変わったときに作り直す
-if (db.prepare('PRAGMA user_version').get().user_version !== SCHEMA_VERSION) resetData();
+const version = db.prepare('PRAGMA user_version').get().user_version;
+if (version === 6) {
+  // 6 → 7 は項目が増えただけなので、今までの残高や請求を残したまま足す
+  transaction(() => {
+    db.exec(`
+      ALTER TABLE paymentRequests ADD COLUMN reissuedAs TEXT REFERENCES paymentRequests(paymentRequestId);
+      ALTER TABLE paymentRequests ADD COLUMN reminderSeenAt TEXT;
+      ALTER TABLE paymentRequests ADD COLUMN expirySeenAt TEXT;
+      PRAGMA user_version = 7;
+    `);
+  });
+} else if (version !== SCHEMA_VERSION) {
+  // 初めて起動したとき、またはテーブルの形が大きく変わったときに作り直す
+  resetData();
+}
