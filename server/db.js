@@ -4,6 +4,7 @@
 // SQL を書くのはこのファイルだけにする。
 
 import { DatabaseSync } from 'node:sqlite';
+import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { validateAmount } from '../src/utils.js';
 import { seedBanks, seedUsers } from './seed.js';
@@ -151,6 +152,40 @@ export function transfer({ requestId, fromAccountNumber, toAccountNumber, amount
        VALUES (?, ?, ?, ?, ?, ?)`,
     ).run(requestId, amount, new Date().toISOString(), from.accountNumber, to.accountNumber, message);
   });
+}
+
+// 請求IDは送金の受付番号(requestId)とは別物。
+export class PaymentRequestError extends Error {}
+
+/** 請求を作る。残高や送金履歴は更新しない。 */
+export function createPaymentRequest({ amount, message = '', requesterAccountNumber }) {
+  if (!Number.isSafeInteger(amount) || amount < 1) {
+    throw new PaymentRequestError('1円以上の有効な金額を入力してください。');
+  }
+  if (typeof message !== 'string' || message.trim().length > 100) {
+    throw new PaymentRequestError('メッセージは100文字以内で入力してください。');
+  }
+  if (typeof requesterAccountNumber !== 'string' || !requesterAccountNumber) {
+    throw new PaymentRequestError('請求者を確認できません。');
+  }
+
+  return transaction(() => {
+    if (!getUser(requesterAccountNumber)) {
+      throw new PaymentRequestError('請求者が見つかりません。');
+    }
+    const paymentRequestId = randomUUID();
+    const createdAt = new Date().toISOString();
+    db.prepare(
+      'INSERT INTO paymentRequests (paymentRequestId, amount, message, requesterAccountNumber, createdAt) VALUES (?, ?, ?, ?, ?)',
+    ).run(paymentRequestId, amount, message.trim(), requesterAccountNumber, createdAt);
+    return getPaymentRequest(paymentRequestId);
+  });
+}
+
+/** 請求IDから請求内容・支払い状態を取得する。存在しない場合は null。 */
+export function getPaymentRequest(paymentRequestId) {
+  return db.prepare('SELECT * FROM paymentRequests WHERE paymentRequestId = ?')
+    .get(paymentRequestId) ?? null;
 }
 
 // 初めて起動したとき、またはテーブルの形が変わったときに作り直す

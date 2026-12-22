@@ -4,11 +4,14 @@
 //   POST /api/transfers  … 送金する。{ requestId, fromAccountNumber, toAccountNumber, amount, message } を受け取り、
 //                          送金後のユーザの一覧を返す
 //
-// 注意: ログイン機能はまだないので、fromAccountNumber は画面から送られた値を信じている。
+//   POST /api/requests          … 請求を作る { amount, message, requesterAccountNumber }
+//   GET  /api/requests/:paymentRequestId … 請求を取得する
+//
+// 注意: ログイン機能はまだないので、送金元・請求者の口座番号は画面から送られた値を使っている。
 //       ダミーデータで動かす開発用で、このまま一般公開してはいけない。
 
 import express from 'express';
-import { getUsers, transfer, TransferError } from './db.js';
+import { getUsers, transfer, TransferError, createPaymentRequest, getPaymentRequest, PaymentRequestError } from './db.js';
 
 const PORT = 3000; // 変えるときは vite.config.js の proxy も直す
 
@@ -43,6 +46,27 @@ app.post('/api/transfers', (req, res) => {
     throw error;
   }
   res.status(201).json({ users: getUsers() });
+});
+
+app.post('/api/requests', (req, res) => {
+  const { amount, message = '', requesterAccountNumber } = req.body ?? {};
+  try {
+    const request = createPaymentRequest({ amount, message, requesterAccountNumber });
+    res.status(201).json({ request });
+  } catch (error) {
+    if (error instanceof PaymentRequestError) return res.status(400).json({ error: error.message });
+    throw error;
+  }
+});
+
+app.get('/api/requests/:paymentRequestId', (req, res) => {
+  const { paymentRequestId } = req.params;
+  if (paymentRequestId.length > 100) {
+    return res.status(400).json({ error: '請求IDが正しくありません。' });
+  }
+  const request = getPaymentRequest(paymentRequestId);
+  if (!request) return res.status(404).json({ error: '請求情報が見つかりません。' });
+  res.set('Cache-Control', 'no-store').json({ request });
 });
 
 // 予想外のエラー。詳しい内容はターミナルにだけ出す

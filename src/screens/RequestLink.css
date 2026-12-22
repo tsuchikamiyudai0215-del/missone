@@ -1,0 +1,23 @@
+.request-link {
+  display: grid;
+  gap: var(--space-l);
+}
+.request-link h1 { margin: 0; }
+.request-link-loading { display: grid; gap: var(--space); }
+.request-link-loading p { margin: 0; overflow-wrap: anywhere; }
+.request-link-loading p[role="alert"] { color: var(--color-error); }
+.request-link-back {
+  display: grid;
+  place-items: center;
+  min-height: 48px;
+  padding: var(--space-s);
+  border: 1px solid var(--color-main);
+  border-radius: var(--radius);
+  background: var(--color-bg);
+  color: var(--color-main);
+  font: inherit;
+  font-weight: bold;
+  text-decoration: none;
+  cursor: pointer;
+}
+.request-link-back:hover { background: var(--color-bg-card); }
