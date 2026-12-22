@@ -4,6 +4,7 @@
 //   一覧表示: <RequestStatusCard request={request} onSelect={handleSelect} />
 //   詳細表示: <RequestStatusCard request={request} showDetail />
 
+import { useEffect, useRef, useState } from 'react';
 import { formatYen } from '../utils.js';
 import UserIcon from './UserIcon.jsx';
 import './RequestStatusCard.css';
@@ -30,7 +31,39 @@ function formatDateTime(value, compact = false) {
   return (compact ? compactDateTimeFormatter : fullDateTimeFormatter).format(date);
 }
 
+async function copyText(text) {
+  if (navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // HTTP(ローカルIPなど)で Clipboard API が使えない場合は下のフォールバックを使う
+    }
+  }
+  const textarea = document.createElement('textarea');
+  textarea.value = text;
+  textarea.setAttribute('readonly', '');
+  textarea.style.position = 'fixed';
+  textarea.style.opacity = '0';
+  document.body.appendChild(textarea);
+  textarea.select();
+  let copied = false;
+  try {
+    copied = document.execCommand('copy');
+  } finally {
+    document.body.removeChild(textarea);
+  }
+  return copied;
+}
+
 export default function RequestStatusCard({ request, onSelect, showDetail = false }) {
+  const [copyState, setCopyState] = useState('idle'); // 'idle' | 'copied' | 'error'
+  const timerRef = useRef(null);
+
+  useEffect(() => () => {
+    if (timerRef.current) clearTimeout(timerRef.current);
+  }, []);
+
   const isPaid = Boolean(request.payerAccountNumber);
   const payer =
     request.payer ??
@@ -38,6 +71,17 @@ export default function RequestStatusCard({ request, onSelect, showDetail = fals
   const badgeClass = isPaid
     ? 'request-status-card-badge request-status-card-badge-paid'
     : 'request-status-card-badge request-status-card-badge-unpaid';
+  const paymentUrl =
+    typeof window !== 'undefined'
+      ? `${window.location.origin}/pay/${encodeURIComponent(request.paymentRequestId)}`
+      : `/pay/${encodeURIComponent(request.paymentRequestId)}`;
+
+  async function handleCopyLink() {
+    const ok = await copyText(paymentUrl);
+    setCopyState(ok ? 'copied' : 'error');
+    if (timerRef.current) clearTimeout(timerRef.current);
+    timerRef.current = setTimeout(() => setCopyState('idle'), 2000);
+  }
 
   // 一覧表示: 横長・スリムなコンパクトカード
   if (onSelect) {
@@ -119,6 +163,25 @@ export default function RequestStatusCard({ request, onSelect, showDetail = fals
           <p className="request-status-card-unpaid">まだ支払われていません</p>
         )}
       </div>
+
+      {showDetail && (
+        <div className="request-status-card-link-area">
+          <span className="request-status-card-payer-label">請求リンク</span>
+          <p className="request-status-card-link-url">{paymentUrl}</p>
+          <button
+            type="button"
+            className="request-status-card-copy-button"
+            onClick={handleCopyLink}
+          >
+            {copyState === 'copied' ? 'コピーしました！' : '請求リンクをコピー'}
+          </button>
+          {copyState === 'error' && (
+            <p role="alert" className="request-status-card-copy-error">
+              コピーできませんでした。URLを選択してコピーしてください。
+            </p>
+          )}
+        </div>
+      )}
     </section>
   );
 }
