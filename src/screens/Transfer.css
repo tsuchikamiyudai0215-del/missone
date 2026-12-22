@@ -1,0 +1,35 @@
+.transfer-heading {
+  margin-bottom: var(--space);
+}
+
+.transfer-heading h1 {
+  margin: var(--space-s) 0 0;
+}
+
+.transfer-back {
+  display: inline-block;
+  color: var(--color-main-dark);
+  padding: var(--space-s) 0;
+  font-size: var(--font-m);
+  text-decoration: none;
+}
+
+.transfer-back:hover {
+  text-decoration: underline;
+}
+
+.transfer-form {
+  display: grid;
+  gap: var(--space);
+}
+
+.transfer-retry {
+  display: block;
+  min-height: 44px;
+  border: 1px solid var(--color-main);
+  border-radius: var(--radius);
+  background: var(--color-bg);
+  color: var(--color-main);
+  padding: var(--space-s) var(--space);
+  font: inherit;
+}
