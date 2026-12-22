@@ -5,6 +5,9 @@
 //   /recipients         → 送金宛先一覧
 //   /transfer/u2        → 送金画面(u2 は宛先のユーザ ID)
 //   /complete           → 送金完了
+//   /request            → 請求を作る
+//   /request/番号       → できた請求リンクの表示
+//   /pay/番号           → 請求リンクを開いた人の支払い画面
 //
 // 画面を移動するときは、部品の中で useNavigate() を使う。
 //   const navigate = useNavigate();
@@ -18,6 +21,9 @@ import Home from './screens/Home.jsx';
 import Recipients from './screens/Recipients.jsx';
 import Transfer from './screens/Transfer.jsx';
 import Complete from './screens/Complete.jsx';
+import RequestCreate from './screens/RequestCreate.jsx';
+import RequestLink from './screens/RequestLink.jsx';
+import Pay from './screens/Pay.jsx';
 
 export default function App() {
   return (
@@ -26,6 +32,9 @@ export default function App() {
       <Route path="/recipients" element={<Recipients />} />
       <Route path="/transfer/:userId" element={<Transfer />} />
       <Route path="/complete" element={<Complete />} />
+      <Route path="/request" element={<RequestCreate />} />
+      <Route path="/request/:requestId" element={<RequestLink />} />
+      <Route path="/pay/:requestId" element={<Pay />} />
       {/* 知らない URL はホームに戻す */}
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
