@@ -5,20 +5,19 @@ export function formatYen(amount) {
   return `${amount.toLocaleString('ja-JP')}円`;
 }
 
-/**
- * 送金金額のチェック。金額のチェックは必ずこの関数を使う。
- *   input   … 入力欄の値(文字列。例: '1000'、'')
- *   balance … 送る人の残高(数値)
- * 返すもの: { amount: 数値に直した金額(だめなときは null), error: エラーの文字(なければ '') }
- */
+/** 入力金額が1円以上・残高以下の整数かをチェックする(画面・サーバー共通)。 */
 export function validateAmount(input, balance) {
-  // 空のときはエラーを出さない(ボタンを押せないだけ)
-  if (input.trim() === '') return { amount: null, error: '' };
-
+  if (input === '') return { amount: null, error: '' };
+  if (typeof input !== 'string' || !/^\d+$/.test(input)) {
+    return { amount: null, error: '1円以上の整数を入力してください。' };
+  }
   const amount = Number(input);
   if (!Number.isSafeInteger(amount) || amount < 1) {
-    return { amount: null, error: '1円以上の整数で入力してください' };
+    return { amount: null, error: '1円以上の有効な金額を入力してください。' };
   }
-  if (amount > balance) return { amount: null, error: '残高が足りません' };
+  if (!Number.isSafeInteger(balance) || balance < 0) {
+    return { amount: null, error: '残高を確認できません。' };
+  }
+  if (amount > balance) return { amount: null, error: '残高が不足しています。' };
   return { amount, error: '' };
 }

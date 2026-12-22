@@ -1,0 +1,28 @@
+.transfer-button {
+  width: 100%;
+  min-height: 48px;
+  padding: var(--space) var(--space-l);
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--color-main);
+  color: var(--color-bg);
+  font: inherit;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.transfer-button:not(:disabled):hover,
+.transfer-button:not(:disabled):active {
+  background: var(--color-main-dark);
+}
+
+.transfer-button:focus-visible {
+  outline: 2px solid var(--color-main-dark);
+  outline-offset: 3px;
+}
+
+.transfer-button:disabled {
+  background: var(--color-border);
+  color: var(--color-sub-text);
+  cursor: not-allowed;
+}

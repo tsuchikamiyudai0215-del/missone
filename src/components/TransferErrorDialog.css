@@ -1,0 +1,36 @@
+.transfer-error-dialog {
+  width: min(calc(100% - 48px), 360px);
+  border: 0;
+  border-radius: var(--radius);
+  padding: var(--space-l);
+  color: var(--color-text);
+  background: var(--color-bg);
+  box-shadow: 0 12px 36px rgb(0 0 0 / 20%);
+  text-align: center;
+}
+
+.transfer-error-dialog::backdrop {
+  background: rgb(0 0 0 / 45%);
+}
+
+.transfer-error-dialog h2 {
+  margin: 0 0 var(--space);
+  font-size: var(--font-l);
+  color: var(--color-error);
+}
+
+.transfer-error-dialog p {
+  margin: 0 0 var(--space-l);
+  line-height: 1.6;
+}
+
+.transfer-error-dialog button {
+  min-height: 44px;
+  width: 100%;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--color-main);
+  color: var(--color-bg);
+  font: inherit;
+  font-weight: bold;
+}

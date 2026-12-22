@@ -6,7 +6,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { validateAmount } from '../src/utils.js';
-import { seedUsers } from './seed.js';
+import { seedBanks, seedUsers } from './seed.js';
 
 // テーブルの形を変えたら 1 増やす。次の起動時に、古い DB がダミーデータで作り直される
 const SCHEMA_VERSION = 2;
@@ -38,6 +38,20 @@ const CREATE_TABLES = `
   );
 `;
 
+// 銀行(主キー: 銀行コード)。ユーザーの bankCode から銀行名を引くために使う。
+// ユーザーの表とは別に用意するので、足しても残高や送金履歴は消えない
+db.exec(`
+  CREATE TABLE IF NOT EXISTS banks (
+    bankCode TEXT PRIMARY KEY NOT NULL,  -- 銀行コード
+    name     TEXT NOT NULL               -- 銀行名
+  );
+`);
+const saveBank = db.prepare(`
+  INSERT INTO banks (bankCode, name) VALUES (:bankCode, :name)
+  ON CONFLICT (bankCode) DO UPDATE SET name = excluded.name
+`);
+for (const bank of seedBanks) saveBank.run(bank);
+
 /** 途中で失敗したら全部なかったことにする(片方の残高だけ変わるのを防ぐ) */
 function transaction(work) {
   db.exec('BEGIN IMMEDIATE');
@@ -51,7 +65,7 @@ function transaction(work) {
   }
 }
 
-/** テーブルを作り直して、ダミーデータを入れる(今までのデータは消える) */
+/** ユーザーと取引情報のテーブルを作り直して、ダミーデータを入れる(今までのデータは消える) */
 export function resetData() {
   transaction(() => {
     db.exec('DROP TABLE IF EXISTS transfers; DROP TABLE IF EXISTS users;');
@@ -67,8 +81,15 @@ export function resetData() {
   });
 }
 
+/** ユーザの一覧。銀行コードにひもづく銀行名を bankName として付ける(銀行の表になければ null) */
 export function getUsers() {
-  return db.prepare('SELECT * FROM users ORDER BY accountNumber').all();
+  return db
+    .prepare(
+      `SELECT users.*, banks.name AS bankName
+       FROM users LEFT JOIN banks ON banks.bankCode = users.bankCode
+       ORDER BY users.accountNumber`,
+    )
+    .all();
 }
 
 function getUser(accountNumber) {
