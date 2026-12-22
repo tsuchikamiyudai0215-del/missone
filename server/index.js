@@ -1,7 +1,11 @@
 // サーバー(バック)の入り口
 //
 //   GET  /api/users      … ユーザの一覧を返す
+
 //   POST /api/transfers  … 送金する。{ fromAccountNumber, toAccountNumber, amount, message } を受け取り、
+
+//   POST /api/transfers  … 送金する。{ requestId, fromAccountNumber, toAccountNumber, amount } を受け取り、
+
 //                          送金後のユーザの一覧を返す
 //
 // 注意: ログイン機能はまだないので、fromAccountNumber は画面から送られた値を信じている。
@@ -20,8 +24,15 @@ app.get('/api/users', (req, res) => {
 });
 
 app.post('/api/transfers', (req, res) => {
+
   const { fromAccountNumber, toAccountNumber, amount, message = '' } = req.body ?? {};
+
+  const { requestId, fromAccountNumber, toAccountNumber, amount } = req.body ?? {};
+
   if (
+    typeof requestId !== 'string' ||
+    requestId === '' ||
+    requestId.length > 100 ||
     typeof fromAccountNumber !== 'string' ||
     typeof toAccountNumber !== 'string' ||
     typeof amount !== 'number' ||
@@ -34,7 +45,11 @@ app.post('/api/transfers', (req, res) => {
     return res.status(400).json({ error: 'メッセージは100文字以内で入力してください' });
   }
   try {
+
     transfer({ fromAccountNumber, toAccountNumber, amount, message: trimmedMessage });
+
+    transfer({ requestId, fromAccountNumber, toAccountNumber, amount });
+
   } catch (error) {
     if (error instanceof TransferError) return res.status(400).json({ error: error.message });
     throw error;

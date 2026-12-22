@@ -9,9 +9,10 @@ import { validateAmount } from '../src/utils.js';
 import { seedBanks, seedUsers } from './seed.js';
 
 // テーブルの形を変えたら 1 増やす。次の起動時に、古い DB がダミーデータで作り直される
-const SCHEMA_VERSION = 2;
+const SCHEMA_VERSION = 3;
 
-const db = new DatabaseSync(fileURLToPath(new URL('./data.db', import.meta.url)));
+// timeout: 他のプログラムが DB を使っているとき、すぐ失敗せずに最大 5 秒待つ
+const db = new DatabaseSync(fileURLToPath(new URL('./data.db', import.meta.url)), { timeout: 5000 });
 
 const CREATE_TABLES = `
   -- ユーザー(主キー: 口座番号)
@@ -30,6 +31,7 @@ const CREATE_TABLES = `
   -- 取引情報(主キー: 送金ID)
   CREATE TABLE transfers (
     transferId        INTEGER PRIMARY KEY AUTOINCREMENT,                  -- 送金ID
+    requestId         TEXT NOT NULL UNIQUE,                               -- 受付番号(二重送金を防ぐ)
     amount            INTEGER NOT NULL CHECK (amount > 0),                -- 金額
     createdAt         TEXT NOT NULL,                                      -- 日時
     fromAccountNumber TEXT NOT NULL REFERENCES users(accountNumber),      -- 送金元
@@ -99,9 +101,27 @@ function getUser(accountNumber) {
 /** 入力や残高の問題で送金できないときのエラー(画面にそのまま表示してよい文) */
 export class TransferError extends Error {}
 
+
 /** 送金する:自分の残高を減らし、相手の残高を増やし、取引情報を残す */
 export function transfer({ fromAccountNumber, toAccountNumber, amount, message = '' }) {
+
+/**
+ * 送金する:自分の残高を減らし、相手の残高を増やし、取引情報を残す。
+ * 同じ受付番号(requestId)で 2 回目が来たら、もう送金済みなので何もしない。
+ */
+export function transfer({ requestId, fromAccountNumber, toAccountNumber, amount }) {
+
   return transaction(() => {
+    const done = db.prepare('SELECT * FROM transfers WHERE requestId = ?').get(requestId);
+    if (done) {
+      const same =
+        done.fromAccountNumber === fromAccountNumber &&
+        done.toAccountNumber === toAccountNumber &&
+        done.amount === amount;
+      if (!same) throw new TransferError('送金の内容が正しくありません');
+      return;
+    }
+
     const from = getUser(fromAccountNumber);
     const to = getUser(toAccountNumber);
     if (!from || !to) throw new TransferError('ユーザが見つかりません');
@@ -120,9 +140,14 @@ export function transfer({ fromAccountNumber, toAccountNumber, amount, message =
     addBalance.run(-amount, from.accountNumber);
     addBalance.run(amount, to.accountNumber);
     db.prepare(
+
       `INSERT INTO transfers (amount, createdAt, fromAccountNumber, toAccountNumber, message)
        VALUES (?, ?, ?, ?, ?)`,
     ).run(amount, new Date().toISOString(), from.accountNumber, to.accountNumber, normalizedMessage);
+
+      'INSERT INTO transfers (requestId, amount, createdAt, fromAccountNumber, toAccountNumber) VALUES (?, ?, ?, ?, ?)',
+    ).run(requestId, amount, new Date().toISOString(), from.accountNumber, to.accountNumber);
+
   });
 }
 

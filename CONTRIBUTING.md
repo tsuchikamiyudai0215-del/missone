@@ -210,7 +210,7 @@ export default function AmountInput({ value, onChange, error }) {
 |---|---|
 | ユーザー `users`(DB) | **`accountNumber`(主キー)**, `name`, `kana`, `balance`, `bankCode`, `branchName`, `branchCode`, `depositType`, `icon` |
 | 銀行 `banks`(DB) | **`bankCode`(主キー)**, `name`(ユーザの一覧には `bankName` として付く) |
-| 取引情報 `transfers`(DB) | **`transferId`(主キー)**, `amount`, `createdAt`, `fromAccountNumber`, `toAccountNumber`, `message` |
+| 取引情報 `transfers`(DB) | **`transferId`(主キー)**, `requestId`(二重送金を防ぐ受付番号), `amount`, `createdAt`, `fromAccountNumber`, `toAccountNumber`, `message` |
 | 請求(ステップ7〜9で検討) | `id`, `requesterId`, `amount`, `message`, `createdAt`, `paidUserIds` |
 
 ## 8. 役割と進め方

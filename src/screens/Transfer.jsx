@@ -69,12 +69,11 @@ function TransferForm({ recipient, balance }) {
   const [sending, setSending] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [balanceReady, setBalanceReady] = useState(true);
-  const [uncertain, setUncertain] = useState(false);
   const [popup, setPopup] = useState('');
   const inFlight = useRef(false);
   const navigate = useNavigate();
   const { amount: validAmount, error } = validateAmount(amount, balance);
-  const disabled = validAmount === null || sending || refreshing || !balanceReady || uncertain;
+  const disabled = validAmount === null || sending || refreshing || !balanceReady;
 
   async function refreshBalance() {
     setRefreshing(true);
@@ -98,7 +97,9 @@ function TransferForm({ recipient, balance }) {
     inFlight.current = true;
     setSending(true);
     try {
+
       // DB保存を行うAPI呼び出し（UsersContext.jsx 側で message を body に含める）
+
       await transfer(recipient.accountNumber, result.amount, trimmedMessage); // 追加
       // APIが成功したときだけ送金完了画面へ移動する。
       navigate('/complete', { state: {
@@ -108,7 +109,9 @@ function TransferForm({ recipient, balance }) {
         message: trimmedMessage, // 追加
       }, replace: true });
     } catch (error) {
+
       if (error.uncertain) setUncertain(true);
+
       // 送金画面にとどまり、入力金額・メッセージを保持したままDBの最新残高を取得する。
       const refreshed = await refreshBalance();
       setPopup((error.message || '送金できませんでした。') +
@@ -140,7 +143,6 @@ function TransferForm({ recipient, balance }) {
         /> {/* 追加 */}
         <TransferButton disabled={disabled} onClick={handleTransfer} />
         {sending && <p role="status">送金処理中…</p>}
-        {uncertain && <p role="alert">送金結果が未確認です。取引状況を確認してください。</p>}
       </div>
       {popup && <TransferErrorDialog message={popup} onClose={() => setPopup('')} />}
     </main>

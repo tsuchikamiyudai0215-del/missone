@@ -33,3 +33,39 @@
   padding: var(--space-s) var(--space);
   font: inherit;
 }
+
+/* 追加: メッセージ入力欄（任意） */
+.message-input {
+  display: grid;
+  gap: var(--space-s);
+}
+
+.message-input label {
+  color: var(--color-text);
+  font-size: var(--font-m);
+  font-weight: 600;
+}
+
+.message-input textarea {
+  width: 100%;
+  min-height: 80px;
+  box-sizing: border-box;
+  border: 1px solid var(--color-border, #ccc);
+  border-radius: var(--radius);
+  background: var(--color-bg);
+  color: var(--color-text);
+  padding: var(--space-s) var(--space);
+  font: inherit;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.message-input textarea:focus {
+  outline: 2px solid var(--color-main);
+  outline-offset: 1px;
+}
+
+.message-input textarea:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
