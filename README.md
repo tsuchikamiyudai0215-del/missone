@@ -34,7 +34,7 @@ node -v
 npm install
 ```
 
-5. 開発用サーバーを起動して、表示された URL(http://localhost:5173)をブラウザで開く
+5. 画面とサーバーを起動して(1つのコマンドで両方動く)、表示された URL(http://localhost:5173)をブラウザで開く
 
 ```
 npm run dev
@@ -48,14 +48,19 @@ npm run dev
 | 役割 | 技術 |
 |---|---|
 | 画面(フロント) | JavaScript + [React](https://react.dev/) + [React Router](https://reactrouter.com/) + [Vite](https://vite.dev/) |
-| サーバー(バック) | なし(必要になったら `server/` に Node.js で追加) |
-| DB | なし(ステップ9で検討) |
+| サーバー(バック) | Node.js + [Express](https://expressjs.com/)(`server/`) |
+| DB | SQLite(Node.js に付属。`server/data.db` に保存、Git には上がらない) |
 
 ```
 missone/
 ├── index.html                … 土台の HTML(基本触らない)
 ├── vite.config.js            … Vite の設定(基本触らない)
 ├── public/provided/          … 提供画像の置き場(Git に上がらない)
+├── server/                   … サーバー(バック)               ⚠️ 共通
+│   ├── index.js              … API の入り口(/api/users、/api/transfers)
+│   ├── db.js                 … データベースの読み書き
+│   ├── seed.js               … ダミーデータ
+│   └── reset.js              … ダミーデータに戻す
 └── src/
     ├── main.jsx              … 入り口(基本触らない)
     ├── App.jsx               … 画面の切り替え(URL と画面の対応)⚠️ 共通
@@ -81,7 +86,9 @@ missone/
 - 書き方は `BalanceCard.jsx` / `BalanceCard.css` をお手本にする
 - **⚠️ 共通のファイルを変えるときは、先にチームに伝える**
 - 画面の移動は `useNavigate()`、データの取得は `useUsers()` を使う
-- 再読み込みすると、残高などのデータは初期値に戻る
+- **画面はまだサーバーにつながっていない**(ステップ5でつなぐ)。それまでは、再読み込みすると画面の残高は初期値に戻る
+- サーバーのデータは http://localhost:5173/api/users で見られる。最初の状態に戻すときは `npm run db:reset`
+- サーバーのデータは各自のパソコンの中にあり、メンバー同士では共有されない
 
 ## 開発ルール
 
