@@ -8,7 +8,19 @@ const UsersContext = createContext(null);
 // 既存の /transfer/u2 などの URL と、DBの口座番号を対応させる。
 // 仮ログインの口座番号のみ従来の設定から取得する。
 const legacyIds = new Map(legacyUsers.map(user => [user.accountNumber, user.id]));
-const currentAccountNumber = legacyUsers.find(user => user.id === CURRENT_USER_ID)?.accountNumber;
+const currentAccountNumber = legacyUsers.find(user => user.id === selectUserId())?.accountNumber;
+
+// 自動で最新の残高を取り直す間隔(ミリ秒)
+const REFRESH_INTERVAL = 2000;
+
+// 動作確認用。http://localhost:5173/?user=u2 で開くと、その窓だけ u2 の人になる。
+// 画面を移動しても続くように、窓ごとの保存場所(sessionStorage)に覚えておく。
+// パスワードの確認はしていないので、本物のログインの代わりにはならない。
+function selectUserId() {
+  const requested = new URLSearchParams(window.location.search).get('user');
+  if (legacyUsers.some(user => user.id === requested)) sessionStorage.setItem('userId', requested);
+  return sessionStorage.getItem('userId') ?? CURRENT_USER_ID;
+}
 
 function normalizeUsers(payload) {
   if (!Array.isArray(payload?.users) || payload.users.some(user =>
@@ -92,6 +104,14 @@ export function UsersProvider({ children }) {
   useEffect(() => {
     refreshUsers().catch(() => {});
   }, [refreshUsers, pathname]);
+
+  // 他の人からの送金が届いたら、残高の表示が自動で変わるようにする(隠れている窓では休む)
+  useEffect(() => {
+    const timer = setInterval(() => {
+      if (!document.hidden) refreshUsers().catch(() => {});
+    }, REFRESH_INTERVAL);
+    return () => clearInterval(timer);
+  }, [refreshUsers]);
 
   const currentUser = users?.find(user => user.accountNumber === currentAccountNumber);
   const getUserById = (id) => users?.find(user => user.id === id || user.accountNumber === id);
