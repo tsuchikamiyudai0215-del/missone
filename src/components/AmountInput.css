@@ -34,14 +34,10 @@
   text-align: right;
   font-variant-numeric: tabular-nums;
   outline: none;
-  appearance: textfield;
-  -moz-appearance: textfield;
 }
 
-.amount-input-box input::-webkit-inner-spin-button,
-.amount-input-box input::-webkit-outer-spin-button {
-  -webkit-appearance: none;
-  margin: 0;
+.amount-input-box:has(input[aria-invalid='true']) {
+  border-color: var(--color-error);
 }
 
 .amount-input-error {

@@ -1,51 +1,115 @@
 // 送金画面 (STEP4・5・6)。
-// URL の userId から宛先を取得し、画面側で持つデータを部品へ props で渡す。
-// TODO(STEP5): utils.js の validateAmount と UsersContext の transfer を接続する。
-// TODO(STEP6): 任意メッセージの入力欄を追加する。
-import { useState } from 'react';
-import { Link, useParams } from 'react-router';
+// DBの残高を取得して入力時に検証し、送金確定時にはサーバーが再検証する。
+import { useEffect, useRef, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router';
 import { useUsers } from '../store/UsersContext.jsx';
+import { validateAmount } from '../utils.js';
 import RecipientHeader from '../components/RecipientHeader.jsx';
 import TransferLimit from '../components/TransferLimit.jsx';
 import AmountInput from '../components/AmountInput.jsx';
 import TransferButton from '../components/TransferButton.jsx';
+import TransferErrorDialog from '../components/TransferErrorDialog.jsx';
 import './Transfer.css';
 
 export default function Transfer() {
   const { userId } = useParams();
-  const { currentUser, getUserById } = useUsers();
-  const recipient = getUserById(userId);
+  return <TransferScreen key={userId} userId={userId} />;
+}
 
-  // 不明な ID や自分自身には送金できない。
-  if (!currentUser || !recipient || recipient.id === currentUser.id) {
+function TransferScreen({ userId }) {
+  const { currentUser, getUserById, refreshUsers } = useUsers();
+  const [status, setStatus] = useState('loading');
+  const [retry, setRetry] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    refreshUsers().then(
+      () => { if (active) setStatus('ready'); },
+      () => { if (active) setStatus('error'); },
+    );
+    return () => { active = false; };
+  }, [refreshUsers, retry]);
+
+  if (status !== 'ready') {
     return (
       <main className="screen transfer">
         <h1>送金</h1>
-        <p role="alert">この送金先は選択できません。</p>
+        <p role={status === 'error' ? 'alert' : 'status'}>
+          {status === 'error' ? '最新の残高を取得できません。' : '最新の残高を取得しています…'}
+        </p>
+        {status === 'error' && <button type="button" className="transfer-retry" onClick={() => {
+          setStatus('loading');
+          setRetry(value => value + 1);
+        }}>再取得</button>}
+        <Link className="transfer-back" to="/recipients">送金先一覧に戻る</Link>
+      </main>
+    );
+  }
+
+  const recipient = getUserById(userId);
+  if (!currentUser || !Number.isSafeInteger(currentUser.balance) || currentUser.balance < 0 ||
+      !recipient || recipient.accountNumber === currentUser.accountNumber) {
+    return (
+      <main className="screen transfer">
+        <h1>送金</h1>
+        <p role="alert">送金先または残高を確認できません。</p>
         <Link className="transfer-back" to="/recipients">送金先を選び直す</Link>
       </main>
     );
   }
 
-  // 宛先が変わったら入力中の金額も初期状態に戻す。
-  return <TransferForm key={recipient.id} recipient={recipient} balance={currentUser.balance} />;
+  return <TransferForm recipient={recipient} balance={currentUser.balance} />;
 }
 
 function TransferForm({ recipient, balance }) {
+  const { transfer, refreshUsers } = useUsers();
   const [amount, setAmount] = useState('');
-  const [notice, setNotice] = useState('');
+  const [sending, setSending] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [balanceReady, setBalanceReady] = useState(true);
+  const [uncertain, setUncertain] = useState(false);
+  const [popup, setPopup] = useState('');
+  const inFlight = useRef(false);
+  const navigate = useNavigate();
+  const { amount: validAmount, error } = validateAmount(amount, balance);
+  const disabled = validAmount === null || sending || refreshing || !balanceReady || uncertain;
 
-  // STEP4 の入力条件のみ。STEP5 で validateAmount に置き換える。
-  const disabled = amount === '' || !Number.isSafeInteger(Number(amount)) || Number(amount) < 0;
-
-  function handleAmountChange(value) {
-    setAmount(value);
-    setNotice('');
+  async function refreshBalance() {
+    setRefreshing(true);
+    setBalanceReady(false);
+    try {
+      await refreshUsers();
+      setBalanceReady(true);
+      return true;
+    } catch {
+      return false;
+    } finally {
+      setRefreshing(false);
+    }
   }
 
-  function handleTransfer() {
-    // STEP5 で金額の検証・残高の更新・完了画面への遷移を実装する。
-    if (!disabled) setNotice('送金処理はSTEP5で実装予定です。');
+  async function handleTransfer() {
+    if (inFlight.current || disabled) return;
+    const result = validateAmount(amount, balance);
+    if (result.amount === null) return;
+    inFlight.current = true;
+    setSending(true);
+    try {
+      await transfer(recipient.accountNumber, result.amount);
+      // APIが成功したときだけ送金完了画面へ移動する。
+      navigate('/complete', { state: {
+        to: recipient.id, toAccountNumber: recipient.accountNumber, amount: result.amount,
+      }, replace: true });
+    } catch (error) {
+      if (error.uncertain) setUncertain(true);
+      // 送金画面にとどまり、入力金額を保持したままDBの最新残高を取得する。
+      const refreshed = await refreshBalance();
+      setPopup((error.message || '送金できませんでした。') +
+        (refreshed ? '' : ' 最新残高の再取得にも失敗しました。'));
+    } finally {
+      setSending(false);
+      inFlight.current = false;
+    }
   }
 
   return (
@@ -56,11 +120,16 @@ function TransferForm({ recipient, balance }) {
       </header>
       <div className="transfer-form">
         <RecipientHeader user={recipient} />
-        <TransferLimit balance={balance} />
-        <AmountInput value={amount} onChange={handleAmountChange} />
+        {balanceReady ? <TransferLimit balance={balance} /> :
+          <p role="status">{refreshing ? '最新の残高を取得しています…' : '最新の残高を確認できません。'}</p>}
+        {!balanceReady && !refreshing && <button type="button" className="transfer-retry"
+          onClick={refreshBalance}>残高を再取得</button>}
+        <AmountInput value={amount} onChange={setAmount} error={balanceReady ? error : ''} disabled={sending || refreshing} />
         <TransferButton disabled={disabled} onClick={handleTransfer} />
-        {notice && <p className="transfer-notice" role="status">{notice}</p>}
+        {sending && <p role="status">送金処理中…</p>}
+        {uncertain && <p role="alert">送金結果が未確認です。取引状況を確認してください。</p>}
       </div>
+      {popup && <TransferErrorDialog message={popup} onClose={() => setPopup('')} />}
     </main>
   );
 }

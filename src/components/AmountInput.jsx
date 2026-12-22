@@ -1,20 +1,75 @@
-// STEP4: 金額入力。value は文字列で、初期値は空文字。
-// error は STEP5 のチェック関数から受け取る。
+// STEP4・5: 金額入力。画面に渡す値はカンマなしの数字の文字列。
+// 表示だけを3桁区切りにし、金額チェックは画面側の validateAmount に任せる。
+import { useLayoutEffect, useRef } from 'react';
 import './AmountInput.css';
 
-export default function AmountInput({ value, onChange, error = '' }) {
+function formatAmount(value) {
+  return value.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+}
+
+export default function AmountInput({ value, onChange, error = '', disabled = false }) {
+  const inputRef = useRef(null);
+  const pendingCaret = useRef(null);
+  const displayValue = formatAmount(value);
+
+  useLayoutEffect(() => {
+    if (pendingCaret.current === null) return;
+    inputRef.current?.setSelectionRange(pendingCaret.current, pendingCaret.current);
+    pendingCaret.current = null;
+  }, [displayValue]);
+
+  function handleChange(event) {
+    const input = event.target;
+    const text = input.value.normalize('NFKC');
+    // マイナス・小数・文字を別の金額に変換しない。
+    if (!/^[0-9,]*$/.test(text)) return;
+
+    const digits = text.replace(/,/g, '');
+    const normalized = digits.replace(/^0+(?=\d)/, '');
+    const formatted = formatAmount(normalized);
+    const rightDigits = text.slice(input.selectionStart ?? text.length).replace(/,/g, '').length;
+    let caret = formatted.length;
+    let remaining = rightDigits;
+    while (caret > 0 && remaining > 0) {
+      caret -= 1;
+      if (/\d/.test(formatted[caret])) remaining -= 1;
+    }
+    // カンマだけ削除された場合など、state が同じでもカーソルを戻す。
+    if (normalized === value) {
+      input.value = formatted;
+      input.setSelectionRange(caret, caret);
+      return;
+    }
+    pendingCaret.current = caret;
+    onChange(normalized);
+  }
+
+  function handleKeyDown(event) {
+    const input = event.currentTarget;
+    if (input.selectionStart !== input.selectionEnd) return;
+    const position = input.selectionStart;
+    // カンマを消そうとしたときは、隣の数字を削除できる位置へ移動する。
+    if (event.key === 'Backspace' && displayValue[position - 1] === ',') {
+      input.setSelectionRange(position - 1, position - 1);
+    } else if (event.key === 'Delete' && displayValue[position] === ',') {
+      input.setSelectionRange(position + 1, position + 1);
+    }
+  }
+
   return (
     <section className="amount-input">
       <label htmlFor="transfer-amount">送金金額</label>
       <div className="amount-input-box">
         <input
+          ref={inputRef}
           id="transfer-amount"
-          type="number"
+          type="text"
           inputMode="numeric"
-          min="0"
-          step="1"
-          value={value}
-          onChange={(event) => onChange(event.target.value)}
+          autoComplete="off"
+          value={displayValue}
+          disabled={disabled}
+          onChange={handleChange}
+          onKeyDown={handleKeyDown}
           aria-invalid={Boolean(error)}
           aria-describedby={error ? 'transfer-amount-error' : undefined}
         />
