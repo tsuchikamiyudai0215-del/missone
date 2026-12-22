@@ -1,0 +1,70 @@
+.request-create-form {
+  display: grid;
+  gap: var(--space-l);
+}
+.request-create-form-user {
+  display: flex;
+  align-items: center;
+  gap: var(--space);
+  padding: var(--space);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-bg-card);
+}
+.request-create-form-user div {
+  display: grid;
+  gap: var(--space-s);
+  min-width: 0;
+}
+.request-create-form-user span:not(.user-icon, .user-icon-initial) {
+  font-size: var(--font-s);
+  color: var(--color-sub-text);
+}
+.request-create-form-user strong { overflow-wrap: anywhere; }
+.request-create-form-message {
+  display: grid;
+  gap: var(--space-s);
+}
+.request-create-form-message label { font-weight: bold; }
+.request-create-form-message textarea {
+  width: 100%;
+  min-height: 96px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  padding: var(--space);
+  font: inherit;
+  color: var(--color-text);
+  background: var(--color-bg);
+  resize: vertical;
+}
+.request-create-form-message textarea:focus {
+  outline: 2px solid var(--color-main);
+  outline-offset: 1px;
+}
+.request-create-form-count {
+  font-size: var(--font-s);
+  color: var(--color-sub-text);
+  text-align: right;
+}
+.request-create-form-error {
+  color: var(--color-error);
+  font-size: var(--font-m);
+  margin: 0;
+}
+.request-create-form-submit {
+  min-height: 52px;
+  width: 100%;
+  border: 0;
+  border-radius: var(--radius);
+  padding: var(--space);
+  background: var(--color-main);
+  color: var(--color-bg);
+  font: inherit;
+  font-weight: bold;
+  cursor: pointer;
+}
+.request-create-form-submit:hover:not(:disabled) { background: var(--color-main-dark); }
+.request-create-form-submit:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}

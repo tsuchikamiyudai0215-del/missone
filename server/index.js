@@ -5,12 +5,17 @@
 //                                                  送金後のユーザの一覧を返す
 //   GET  /api/payment-requests                   … 請求の一覧を返す(?requesterAccountNumber= で絞り込み可)
 //   GET  /api/payment-requests/:paymentRequestId … 請求 1 件の詳細を返す
+//   POST /api/payment-requests                   … 請求を作る
+//   POST /api/payment-requests/:paymentRequestId/pay … 請求を支払う
 //
-// 注意: ログイン機能はまだないので、fromAccountNumber は画面から送られた値を信じている。
+//   POST /api/requests          … 請求を作る { amount, message, requesterAccountNumber }
+//   GET  /api/requests/:paymentRequestId … 請求を取得する
+//
+// 注意: ログイン機能はまだないので、送金元・請求者の口座番号は画面から送られた値を使っている。
 //       ダミーデータで動かす開発用で、このまま一般公開してはいけない。
 
 import express from 'express';
-import { getPaymentRequest, getPaymentRequests, getUsers, transfer, TransferError } from './db.js';
+import { getUsers, transfer, TransferError, createPaymentRequest, getPaymentRequest, getPaymentRequests, payPaymentRequest, PaymentRequestError } from './db.js';
 
 const PORT = 3000; // 変えるときは vite.config.js の proxy も直す
 
@@ -26,13 +31,26 @@ app.get('/api/payment-requests', (req, res) => {
     typeof req.query.requesterAccountNumber === 'string' && req.query.requesterAccountNumber !== ''
       ? req.query.requesterAccountNumber
       : undefined;
-  res.json({ paymentRequests: getPaymentRequests(requesterAccountNumber) });
+  res.set('Cache-Control', 'no-store').json({ paymentRequests: getPaymentRequests(requesterAccountNumber) });
 });
 
 app.get('/api/payment-requests/:paymentRequestId', (req, res) => {
   const paymentRequest = getPaymentRequest(req.params.paymentRequestId);
   if (!paymentRequest) return res.status(404).json({ error: '請求が見つかりません' });
-  res.json({ paymentRequest });
+  res.set('Cache-Control', 'no-store').json({ paymentRequest });
+});
+
+app.post('/api/payment-requests/:paymentRequestId/pay', (req, res) => {
+  try {
+    const paymentRequest = payPaymentRequest({
+      paymentRequestId: req.params.paymentRequestId,
+      payerAccountNumber: req.body?.payerAccountNumber,
+    });
+    res.set('Cache-Control', 'no-store').json({ paymentRequest });
+  } catch (error) {
+    if (error instanceof PaymentRequestError) return res.status(error.status ?? 400).json({ error: error.message });
+    throw error;
+  }
 });
 
 app.post('/api/transfers', (req, res) => {
@@ -59,6 +77,30 @@ app.post('/api/transfers', (req, res) => {
     throw error;
   }
   res.status(201).json({ users: getUsers() });
+});
+
+function handleCreatePaymentRequest(req, res, responseKey) {
+  const { amount, message = '', requesterAccountNumber } = req.body ?? {};
+  try {
+    const request = createPaymentRequest({ amount, message, requesterAccountNumber });
+    res.status(201).json({ [responseKey]: request });
+  } catch (error) {
+    if (error instanceof PaymentRequestError) return res.status(400).json({ error: error.message });
+    throw error;
+  }
+}
+
+app.post('/api/payment-requests', (req, res) => handleCreatePaymentRequest(req, res, 'paymentRequest'));
+app.post('/api/requests', (req, res) => handleCreatePaymentRequest(req, res, 'request'));
+
+app.get('/api/requests/:paymentRequestId', (req, res) => {
+  const { paymentRequestId } = req.params;
+  if (paymentRequestId.length > 100) {
+    return res.status(400).json({ error: '請求IDが正しくありません。' });
+  }
+  const request = getPaymentRequest(paymentRequestId);
+  if (!request) return res.status(404).json({ error: '請求情報が見つかりません。' });
+  res.set('Cache-Control', 'no-store').json({ request });
 });
 
 // 予想外のエラー。詳しい内容はターミナルにだけ出す

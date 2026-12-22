@@ -1,0 +1,37 @@
+.pay-complete-screen {
+  min-height: 100dvh;
+  padding: 28px 24px 40px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  background-color: #f7f7f7;
+  font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic", sans-serif;
+  color: #333;
+}
+
+.pay-complete-screen .check-circle {
+  margin-bottom: 24px;
+}
+
+.pay-complete-screen .complete-text {
+  margin: 0 0 28px;
+  font-size: 1.35rem;
+  font-weight: 600;
+}
+
+.pay-complete-screen .btn-secondary {
+  padding: 12px 24px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background-color: #fff;
+  color: #333;
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+.pay-complete-screen .btn-secondary:focus-visible {
+  outline: 2px solid #16a34a;
+  outline-offset: 2px;
+}
