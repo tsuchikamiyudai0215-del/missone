@@ -9,7 +9,7 @@ import { validateAmount } from '../src/utils.js';
 import { seedBanks, seedUsers } from './seed.js';
 
 // テーブルの形を変えたら 1 増やす。次の起動時に、古い DB がダミーデータで作り直される
-const SCHEMA_VERSION = 3;
+const SCHEMA_VERSION = 6;
 
 // timeout: 他のプログラムが DB を使っているとき、すぐ失敗せずに最大 5 秒待つ
 const db = new DatabaseSync(fileURLToPath(new URL('./data.db', import.meta.url)), { timeout: 5000 });
@@ -37,6 +37,18 @@ const CREATE_TABLES = `
     fromAccountNumber TEXT NOT NULL REFERENCES users(accountNumber),      -- 送金元
     toAccountNumber   TEXT NOT NULL REFERENCES users(accountNumber),      -- 送金先
     message           TEXT NOT NULL DEFAULT ''                            -- メッセージ(任意)
+  );
+
+  -- 請求情報(主キー: 請求ID。1請求につき1人が支払い可能、未払い時は支払関連項目が NULL)
+  CREATE TABLE paymentRequests (
+    paymentRequestId       TEXT PRIMARY KEY NOT NULL,                      -- 請求ID
+    amount                 INTEGER NOT NULL CHECK (amount > 0),            -- 請求金額
+    message                TEXT NOT NULL DEFAULT '',                       -- メッセージ(任意)
+    requesterAccountNumber TEXT NOT NULL REFERENCES users(accountNumber),  -- 請求者の口座番号
+    createdAt              TEXT NOT NULL,                                  -- 請求作成日時
+    payerAccountNumber     TEXT REFERENCES users(accountNumber),           -- 支払者の口座番号(未払い時は NULL)
+    transferId             INTEGER UNIQUE REFERENCES transfers(transferId),-- 対応する送金取引ID(未払い時は NULL)
+    paidAt                 TEXT                                            -- 支払い日時(未払い時は NULL)
   );
 `;
 
@@ -67,10 +79,15 @@ function transaction(work) {
   }
 }
 
-/** ユーザーと取引情報のテーブルを作り直して、ダミーデータを入れる(今までのデータは消える) */
+/** ユーザー・取引情報・請求関連のテーブルを作り直して、ダミーデータを入れる(今までのデータは消える) */
 export function resetData() {
   transaction(() => {
-    db.exec('DROP TABLE IF EXISTS transfers; DROP TABLE IF EXISTS users;');
+    db.exec(`
+      DROP TABLE IF EXISTS requestPayments;
+      DROP TABLE IF EXISTS paymentRequests;
+      DROP TABLE IF EXISTS transfers;
+      DROP TABLE IF EXISTS users;
+    `);
     db.exec(CREATE_TABLES);
     const insert = db.prepare(`
       INSERT INTO users
@@ -99,7 +116,7 @@ function getUser(accountNumber) {
 }
 
 /** 入力や残高の問題で送金できないときのエラー(画面にそのまま表示してよい文) */
-export class TransferError extends Error {}
+export class TransferError extends Error { }
 
 /**
  * 送金する:自分の残高を減らし、相手の残高を増やし、取引情報を残す。
