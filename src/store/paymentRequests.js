@@ -1,10 +1,10 @@
 // 請求APIの窓口。ID・日時はサーバーが確定する。
-// POST /api/requests: { amount, message, requesterAccountNumber } -> { request }
-// GET /api/requests/:paymentRequestId -> { request }
-// request: { paymentRequestId, amount, message, requesterAccountNumber, createdAt }
+// POST /api/payment-requests: { amount, message, requesterAccountNumber } -> { paymentRequest }
+// GET /api/payment-requests/:paymentRequestId -> { paymentRequest }
+// POST /api/payment-requests/:paymentRequestId/pay: { payerAccountNumber } -> { paymentRequest }
 
 function readRequest(payload) {
-  const request = payload?.request;
+  const request = payload?.paymentRequest ?? payload?.request;
   if (!request || typeof request.paymentRequestId !== 'string' || !request.paymentRequestId ||
       !Number.isSafeInteger(request.amount) || request.amount < 1 ||
       typeof request.message !== 'string' ||
@@ -36,7 +36,7 @@ async function requestJson(url, options) {
 }
 
 export function createPaymentRequest({ amount, message, requesterAccountNumber }) {
-  return requestJson('/api/requests', {
+  return requestJson('/api/payment-requests', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ amount, message, requesterAccountNumber }),
@@ -44,11 +44,24 @@ export function createPaymentRequest({ amount, message, requesterAccountNumber }
 }
 
 export async function getPaymentRequest(paymentRequestId, signal) {
-  const request = await requestJson('/api/requests/' + encodeURIComponent(paymentRequestId), { signal });
+  const request = await requestJson('/api/payment-requests/' + encodeURIComponent(paymentRequestId), { signal });
   if (request.paymentRequestId !== paymentRequestId) throw new Error('請求情報を確認できませんでした。');
   return request;
 }
 
 export function getPaymentLink(paymentRequestId) {
   return new URL('/pay/' + encodeURIComponent(paymentRequestId), window.location.origin).href;
+}
+
+export async function payPaymentRequest(paymentRequestId, payerAccountNumber) {
+  const request = await requestJson('/api/payment-requests/' + encodeURIComponent(paymentRequestId) + '/pay', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ payerAccountNumber }),
+  });
+  if (request.paymentRequestId !== paymentRequestId || request.payerAccountNumber !== payerAccountNumber ||
+      !request.paidAt || !Number.isSafeInteger(request.transferId)) {
+    throw new Error('支払い結果を確認できませんでした。');
+  }
+  return request;
 }

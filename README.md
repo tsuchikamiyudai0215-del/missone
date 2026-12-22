@@ -12,6 +12,11 @@
 | 送金宛先一覧 | `/recipients` | 自分以外のユーザを表示し、送金相手を選ぶ |
 | 送金 | `/transfer/u2` など | 上限額を確認し、金額とメッセージ(任意・100文字まで)を入力して送金する |
 | 送金完了 | `/complete` | 送金が終わったことを表示する |
+| 請求作成 | `/request` | 金額・メッセージを登録する |
+| 請求リンク | `/request/:requestId` | 登録した請求の共有リンクを表示・コピーする |
+| 支払い | `/pay/:requestId` | 請求IDから内容を取得し、支払う |
+| 支払い完了 | `/pay/:requestId/complete` | DBの支払い結果を確認する |
+| 請求履歴・支払い状況 | `/request-history`、`/request-status/:requestId` | 自分の請求一覧・詳細を表示する |
 
 ### 送金のルール
 
@@ -19,10 +24,10 @@
 - 自分には送金できない
 - 金額が空のとき・正しくないときは、送金ボタンを押せない
 - 同じ送金の依頼が 2 回届いても、1 回だけ処理する(受付番号で見分ける)
+- 請求は1件につき1回だけ支払える。自分の請求には支払えない。
 
 ### これから作るもの
 
-- 請求リンクの作成と支払い、請求状況の確認
 - ログイン(今は自分が「山田 太郎」に固定。このまま一般公開はできない)
 
 ## 必要なもの
@@ -109,6 +114,12 @@ npm run db:reset
 |---|---|
 | `GET /api/users` | ユーザの一覧を返す |
 | `POST /api/transfers` | 送金する。`requestId`(受付番号), `fromAccountNumber`, `toAccountNumber`, `amount`, `message`(任意)を送る。成功すると、送金後のユーザの一覧を返す |
+| `POST /api/payment-requests` | `amount`, `message`, `requesterAccountNumber` から請求を作り、`{ paymentRequest }` を返す |
+| `GET /api/payment-requests/:paymentRequestId` | 請求IDから `{ paymentRequest }` を返す |
+| `GET /api/payment-requests?requesterAccountNumber=番号` | 請求者の一覧を `{ paymentRequests }` で返す |
+| `POST /api/payment-requests/:paymentRequestId/pay` | `payerAccountNumber` を受け取り、DB上の金額と残高で検証する。残高・取引・請求状態を一括更新し `{ paymentRequest }` を返す。同一支払者の再送は更新せず既存の結果を返す |
+
+請求の結合テストは、`/?user=u1` で請求を作り、共有用リンクの末尾に `?user=u2` を付けて別のユーザーで開く。支払い後、`/?user=u1` に戻り請求履歴で支払い済みになったことを確認する。ローカルの開発用DBを使うため、別PCには共有リンクだけではデータが届かない。
 
 ### データベース
 

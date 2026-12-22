@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router';
+import { useEffect, useRef, useState } from 'react';
+import { useNavigate, useParams } from 'react-router';
+import { useUsers } from '../store/UsersContext.jsx';
+import { getPaymentRequest, payPaymentRequest } from '../store/paymentRequests.js';
+import UserIcon from '../components/UserIcon.jsx';
 import './Pay.css';
-
-const DEFAULT_API_BASE = '/api/payment-requests';
 
 function formatYen(amount) {
   return `¥${Number(amount).toLocaleString('ja-JP')}`;
@@ -27,48 +28,20 @@ function maskAccount(accountNumber) {
   return `••••${accountNumber.slice(-4)}`;
 }
 
-function createIdempotencyKey(paymentRequestId) {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return `pay-${paymentRequestId}-${crypto.randomUUID()}`;
-  }
-  return `pay-${paymentRequestId}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+export default function PayRequest() {
+  const { requestId } = useParams();
+  return <PayScreen key={requestId} paymentRequestId={requestId} />;
 }
 
-function isPaymentRequestRecord(value) {
-  if (!value || typeof value !== 'object') return false;
-  return (
-    typeof value.paymentRequestId === 'string' &&
-    typeof value.amount === 'number' &&
-    typeof value.requesterAccountNumber === 'string' &&
-    typeof value.createdAt === 'string'
-  );
-}
-
-export default function PayRequest({
-  payerAccountNumber,
-  completePath = '/complete',
-  apiBase = DEFAULT_API_BASE,
-}) {
+function PayScreen({ paymentRequestId }) {
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
-
-  const normalizedApiBase = useMemo(() => {
-    return (apiBase || DEFAULT_API_BASE).replace(/\/+$/, '');
-  }, [apiBase]);
-
-  const paymentRequestId = useMemo(() => {
-    return (
-      searchParams.get('paymentRequestId') ||
-      searchParams.get('requestId') ||
-      searchParams.get('id') ||
-      ''
-    ).trim();
-  }, [searchParams]);
+  const { currentUser, refreshUsers } = useUsers();
 
   const [requestData, setRequestData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
+  const inFlight = useRef(false);
 
   useEffect(() => {
     if (!paymentRequestId) {
@@ -83,44 +56,8 @@ export default function PayRequest({
 
     (async () => {
       try {
-        const res = await fetch(
-          `${normalizedApiBase}/${encodeURIComponent(paymentRequestId)}`,
-          {
-            method: 'GET',
-            headers: { Accept: 'application/json' },
-            credentials: 'include',
-            signal: controller.signal,
-          }
-        );
-
-        if (res.status === 404) {
-          throw new Error('請求情報が見つかりませんでした。');
-        }
-        if (!res.ok) {
-          throw new Error(`請求情報の取得に失敗しました（HTTP ${res.status}）。`);
-        }
-
-        const raw = await res.json();
-        if (!isPaymentRequestRecord(raw)) {
-          throw new Error('請求データの形式が不正です。');
-        }
-
-        const normalized = {
-          paymentRequestId: raw.paymentRequestId,
-          amount: raw.amount,
-          message: typeof raw.message === 'string' ? raw.message : '',
-          requesterAccountNumber: raw.requesterAccountNumber,
-          requesterName:
-            typeof raw.requesterName === 'string' ? raw.requesterName : undefined,
-          requesterIcon:
-            typeof raw.requesterIcon === 'string' ? raw.requesterIcon : '',
-          createdAt: raw.createdAt,
-          payerAccountNumber: raw.payerAccountNumber ?? null,
-          transferId: raw.transferId ?? null,
-          paidAt: raw.paidAt ?? null,
-        };
-
-        setRequestData(normalized);
+        const request = await getPaymentRequest(paymentRequestId, controller.signal);
+        if (!controller.signal.aborted) setRequestData(request);
       } catch (err) {
         if (controller.signal.aborted) return;
         setError(
@@ -134,86 +71,55 @@ export default function PayRequest({
     })();
 
     return () => controller.abort();
-  }, [paymentRequestId, normalizedApiBase]);
+  }, [paymentRequestId]);
 
   const isPaid = Boolean(
     requestData &&
       (requestData.paidAt ||
         requestData.payerAccountNumber ||
-        requestData.transferId !== null)
+        requestData.transferId != null)
   );
 
-  const handlePay = async () => {
-    if (!requestData || submitting || isPaid) return;
+  const isOwnRequest = currentUser?.accountNumber === requestData?.requesterAccountNumber;
+  const balanceError = !Number.isSafeInteger(currentUser?.balance) ? '残高を確認できません。' :
+    requestData && requestData.amount > currentUser.balance ? '残高が不足しています。' : '';
 
-    const effectivePayerAccount =
-      payerAccountNumber ?? window.__CURRENT_ACCOUNT_NUMBER__ ?? null;
+  const handlePay = async () => {
+    if (!requestData || inFlight.current || isPaid || isOwnRequest || balanceError) return;
+
+    const effectivePayerAccount = currentUser?.accountNumber;
 
     if (!effectivePayerAccount) {
       setError('支払元の口座情報が確認できません。ログイン状態を確認してください。');
       return;
     }
 
+    inFlight.current = true;
     setSubmitting(true);
     setError(null);
 
-    const idempotencyKey = createIdempotencyKey(requestData.paymentRequestId);
-
     try {
-      const res = await fetch(
-        `${normalizedApiBase}/${encodeURIComponent(requestData.paymentRequestId)}/pay`,
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Idempotency-Key': idempotencyKey,
-          },
-          credentials: 'include',
-          body: JSON.stringify({
-            payerAccountNumber: effectivePayerAccount,
-            requestId: idempotencyKey,
-            idempotencyKey,
-          }),
-        }
-      );
-
-      let payload = null;
-      try {
-        payload = await res.json();
-      } catch {
-        payload = null;
-      }
-
-      if (res.status === 409) {
-        throw new Error(payload?.message || 'この請求はすでに支払い済みです。');
-      }
-      if (!res.ok) {
-        throw new Error(
-          payload?.message || `支払い情報の保存に失敗しました（HTTP ${res.status}）。`
-        );
-      }
-
-      const saved = payload && typeof payload === 'object' ? payload : {};
-      const merged = {
-        ...requestData,
-        ...saved,
-        payerAccountNumber:
-          saved.payerAccountNumber ?? effectivePayerAccount ?? requestData.payerAccountNumber,
-        transferId: saved.transferId ?? requestData.transferId,
-        paidAt: saved.paidAt ?? new Date().toISOString(),
-      };
-
+      const saved = await payPaymentRequest(paymentRequestId, effectivePayerAccount);
+      refreshUsers().catch(() => {});
       navigate(
-        `${completePath}?paymentRequestId=${encodeURIComponent(merged.paymentRequestId)}`,
-        {
-          replace: true,
-          state: { paymentRequest: merged },
-        }
+        `/pay/${encodeURIComponent(saved.paymentRequestId)}/complete`,
+        { replace: true }
       );
     } catch (err) {
       setError(
         err instanceof Error ? err.message : '支払い処理に失敗しました。'
       );
+      refreshUsers().catch(() => {});
+      // 通信が途切れた場合や別ユーザが先に支払った場合もDBの結果を再取得する。
+      try {
+        const latest = await getPaymentRequest(paymentRequestId);
+        setRequestData(latest);
+        if (latest.paidAt && latest.transferId != null && latest.payerAccountNumber === effectivePayerAccount) {
+          navigate(`/pay/${encodeURIComponent(paymentRequestId)}/complete`, { replace: true });
+        }
+      } catch { /* 元のエラーを残す */ }
+    } finally {
+      inFlight.current = false;
       setSubmitting(false);
     }
   };
@@ -252,10 +158,8 @@ export default function PayRequest({
   if (!requestData) return null;
 
   const requesterDisplay =
-    requestData.requesterName ||
+    requestData.requester?.name ||
     `口座 ${maskAccount(requestData.requesterAccountNumber)}`;
-  const avatarContent =
-    requestData.requesterIcon || requesterDisplay.trim().charAt(0) || '請';
 
   return (
     <main className="pay-page">
@@ -269,7 +173,7 @@ export default function PayRequest({
 
         <header className="pay-requester">
           <div className="pay-avatar" aria-hidden="true">
-            {avatarContent}
+            <UserIcon user={requestData.requester} />
           </div>
           <p className="pay-label">請求元</p>
           <h1 className="pay-name">{requesterDisplay}</h1>
@@ -292,6 +196,14 @@ export default function PayRequest({
 
         <dl className="pay-meta">
           <div className="pay-meta-row">
+            <dt>支払元</dt>
+            <dd>{currentUser?.name}</dd>
+          </div>
+          <div className="pay-meta-row">
+            <dt>現在の残高</dt>
+            <dd>{formatYen(currentUser?.balance ?? 0)}</dd>
+          </div>
+          <div className="pay-meta-row">
             <dt>請求作成日時</dt>
             <dd>{formatDateTime(requestData.createdAt)}</dd>
           </div>
@@ -303,9 +215,9 @@ export default function PayRequest({
           )}
         </dl>
 
-        {error && (
+        {(error || (!isPaid && (isOwnRequest || balanceError))) && (
           <div className="pay-alert" role="alert">
-            {error}
+            {error || (isOwnRequest ? '自分の請求には支払えません。別のユーザーでリンクを開いてください。' : balanceError)}
           </div>
         )}
 
@@ -322,7 +234,7 @@ export default function PayRequest({
           <button
             className="pay-btn"
             type="button"
-            disabled={submitting}
+            disabled={submitting || isOwnRequest || Boolean(balanceError)}
             onClick={handlePay}
           >
             {submitting && <span className="pay-spinner" aria-hidden="true" />}

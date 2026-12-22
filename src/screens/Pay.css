@@ -1,6 +1,6 @@
 .pay-page {
-  --pay-primary: #dc2626;
-  --pay-primary-hover: #b91c1c;
+  --pay-primary: var(--color-main);
+  --pay-primary-hover: var(--color-main-dark);
   --pay-soft: #fef2f2;
   --pay-border: #fecaca;
   --pay-text: #1e293b;

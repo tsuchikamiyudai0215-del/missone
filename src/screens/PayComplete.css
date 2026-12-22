@@ -1,4 +1,4 @@
-.complete-screen {
+.pay-complete-screen {
   min-height: 100dvh;
   padding: 28px 24px 40px;
   display: flex;
@@ -11,17 +11,17 @@
   color: #333;
 }
 
-.check-circle {
+.pay-complete-screen .check-circle {
   margin-bottom: 24px;
 }
 
-.complete-text {
+.pay-complete-screen .complete-text {
   margin: 0 0 28px;
   font-size: 1.35rem;
   font-weight: 600;
 }
 
-.btn-secondary {
+.pay-complete-screen .btn-secondary {
   padding: 12px 24px;
   border: 1px solid #cbd5e1;
   border-radius: 8px;
@@ -31,7 +31,7 @@
   cursor: pointer;
 }
 
-.btn-secondary:focus-visible {
+.pay-complete-screen .btn-secondary:focus-visible {
   outline: 2px solid #16a34a;
   outline-offset: 2px;
 }

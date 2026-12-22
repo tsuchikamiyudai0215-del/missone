@@ -258,5 +258,41 @@ export function createPaymentRequest({ amount, message = '', requesterAccountNum
   });
 }
 
+/** 1件の請求に対する支払い。残高・取引・請求状態を同時に更新する。 */
+export function payPaymentRequest({ paymentRequestId, payerAccountNumber }) {
+  if (typeof paymentRequestId !== 'string' || !paymentRequestId || paymentRequestId.length > 100 ||
+      typeof payerAccountNumber !== 'string' || !payerAccountNumber) {
+    throw new PaymentRequestError('支払い情報が正しくありません。');
+  }
+  return transaction(() => {
+    const request = getPaymentRequest(paymentRequestId);
+    if (!request) throw Object.assign(new PaymentRequestError('請求が見つかりません。'), { status: 404 });
+    if (request.paidAt || request.transferId !== null || request.payerAccountNumber !== null) {
+      // 同じ支払者からの再送は成功済みとして返す。残高は二度変更しない。
+      if (request.payerAccountNumber === payerAccountNumber && request.paidAt && request.transferId !== null) return request;
+      throw Object.assign(new PaymentRequestError('この請求はすでに支払い済みです。'), { status: 409 });
+    }
+    const payer = getUser(payerAccountNumber);
+    const requester = getUser(request.requesterAccountNumber);
+    if (!payer || !requester) throw new PaymentRequestError('ユーザーが見つかりません。');
+    if (payer.accountNumber === requester.accountNumber) throw new PaymentRequestError('自分の請求には支払えません。');
+    const { error } = validateAmount(String(request.amount), payer.balance);
+    if (error) throw new PaymentRequestError(error);
+    if (!Number.isSafeInteger(requester.balance + request.amount)) throw new PaymentRequestError('受取先の残高上限を超えています。');
+
+    const paidAt = new Date().toISOString();
+    const addBalance = db.prepare('UPDATE users SET balance = balance + ? WHERE accountNumber = ?');
+    addBalance.run(-request.amount, payer.accountNumber);
+    addBalance.run(request.amount, requester.accountNumber);
+    const result = db.prepare(`INSERT INTO transfers
+      (requestId, amount, createdAt, fromAccountNumber, toAccountNumber, message)
+      VALUES (?, ?, ?, ?, ?, ?)`)
+      .run(randomUUID(), request.amount, paidAt, payer.accountNumber, requester.accountNumber, request.message);
+    db.prepare(`UPDATE paymentRequests SET payerAccountNumber = ?, transferId = ?, paidAt = ?
+      WHERE paymentRequestId = ?`).run(payer.accountNumber, result.lastInsertRowid, paidAt, paymentRequestId);
+    return getPaymentRequest(paymentRequestId);
+  });
+}
+
 // 初めて起動したとき、またはテーブルの形が変わったときに作り直す
 if (db.prepare('PRAGMA user_version').get().user_version !== SCHEMA_VERSION) resetData();
