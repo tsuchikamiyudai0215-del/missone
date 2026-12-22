@@ -10,7 +10,10 @@ import { validateAmount } from '../src/utils.js';
 import { seedBanks, seedUsers } from './seed.js';
 
 // テーブルの形を変えたら 1 増やす。次の起動時に、古い DB がダミーデータで作り直される
-const SCHEMA_VERSION = 6;
+const SCHEMA_VERSION = 7;
+
+// 請求リンクの有効期限(72時間)
+export const PAYMENT_REQUEST_EXPIRATION_MS = 72 * 60 * 60 * 1000;
 
 // timeout: 他のプログラムが DB を使っているとき、すぐ失敗せずに最大 5 秒待つ
 const db = new DatabaseSync(fileURLToPath(new URL('./data.db', import.meta.url)), { timeout: 5000 });
@@ -49,7 +52,8 @@ const CREATE_TABLES = `
     createdAt              TEXT NOT NULL,                                  -- 請求作成日時
     payerAccountNumber     TEXT REFERENCES users(accountNumber),           -- 支払者の口座番号(未払い時は NULL)
     transferId             INTEGER UNIQUE REFERENCES transfers(transferId),-- 対応する送金取引ID(未払い時は NULL)
-    paidAt                 TEXT                                            -- 支払い日時(未払い時は NULL)
+    paidAt                 TEXT,                                           -- 支払い日時(未払い時は NULL)
+    reissuedToId           TEXT UNIQUE REFERENCES paymentRequests(paymentRequestId) -- 再発行先の請求ID(未再発行時は NULL)
   );
 `;
 
@@ -116,6 +120,12 @@ function getUser(accountNumber) {
   return db.prepare('SELECT * FROM users WHERE accountNumber = ?').get(accountNumber);
 }
 
+function computeExpiresAt(createdAt) {
+  const createdMs = Date.parse(createdAt);
+  if (!Number.isFinite(createdMs)) return null;
+  return new Date(createdMs + PAYMENT_REQUEST_EXPIRATION_MS).toISOString();
+}
+
 function formatPaymentRequestRow(row) {
   if (!row) return null;
   const payer = row.payerAccountNumber
@@ -125,6 +135,11 @@ function formatPaymentRequestRow(row) {
         icon: row.payerIcon ?? '',
       }
     : null;
+  const expiresAt = computeExpiresAt(row.createdAt);
+  const isPaid = Boolean(row.paidAt || row.transferId !== null || row.payerAccountNumber !== null);
+  const isReissued = !isPaid && Boolean(row.reissuedToId);
+  const isExpired = !isPaid && expiresAt !== null && Date.now() >= Date.parse(expiresAt);
+  const status = isPaid ? 'paid' : isReissued ? 'reissued' : isExpired ? 'expired' : 'unpaid';
   return {
     paymentRequestId: row.paymentRequestId,
     amount: row.amount,
@@ -136,6 +151,11 @@ function formatPaymentRequestRow(row) {
       icon: row.requesterIcon ?? '',
     },
     createdAt: row.createdAt,
+    expiresAt,
+    status,
+    isExpired,
+    isReissued,
+    reissuedToId: row.reissuedToId ?? null,
     payerAccountNumber: row.payerAccountNumber,
     transferId: row.transferId,
     paidAt: row.paidAt,
@@ -153,6 +173,7 @@ const SELECT_PAYMENT_REQUESTS = `
     pr.payerAccountNumber,
     pr.transferId,
     pr.paidAt,
+    pr.reissuedToId,
     requester.name AS requesterName,
     requester.icon AS requesterIcon,
     payer.name AS payerName,
@@ -272,6 +293,9 @@ export function payPaymentRequest({ paymentRequestId, payerAccountNumber }) {
       if (request.payerAccountNumber === payerAccountNumber && request.paidAt && request.transferId !== null) return request;
       throw Object.assign(new PaymentRequestError('この請求はすでに支払い済みです。'), { status: 409 });
     }
+    if (request.isExpired) {
+      throw Object.assign(new PaymentRequestError('この請求リンクは有効期限（72時間）が切れています。'), { status: 410 });
+    }
     const payer = getUser(payerAccountNumber);
     const requester = getUser(request.requesterAccountNumber);
     if (!payer || !requester) throw new PaymentRequestError('ユーザーが見つかりません。');
@@ -291,6 +315,55 @@ export function payPaymentRequest({ paymentRequestId, payerAccountNumber }) {
     db.prepare(`UPDATE paymentRequests SET payerAccountNumber = ?, transferId = ?, paidAt = ?
       WHERE paymentRequestId = ?`).run(payer.accountNumber, result.lastInsertRowid, paidAt, paymentRequestId);
     return getPaymentRequest(paymentRequestId);
+  });
+}
+
+/** 期限切れの請求を同じ内容で 1 回だけ再発行する(同じ請求から複数回は再発行できない) */
+export function reissuePaymentRequest({ paymentRequestId, requesterAccountNumber }) {
+  if (typeof paymentRequestId !== 'string' || !paymentRequestId || paymentRequestId.length > 100) {
+    throw new PaymentRequestError('請求IDが正しくありません。');
+  }
+  return transaction(() => {
+    const original = getPaymentRequest(paymentRequestId);
+    if (!original) {
+      throw Object.assign(new PaymentRequestError('請求が見つかりません。'), { status: 404 });
+    }
+    if (
+      typeof requesterAccountNumber === 'string' &&
+      requesterAccountNumber !== '' &&
+      original.requesterAccountNumber !== requesterAccountNumber
+    ) {
+      throw Object.assign(new PaymentRequestError('この請求を再発行する権限がありません。'), { status: 403 });
+    }
+    if (original.paidAt || original.transferId !== null || original.payerAccountNumber !== null) {
+      throw Object.assign(new PaymentRequestError('支払い済みの請求は再発行できません。'), { status: 409 });
+    }
+    if (original.reissuedToId) {
+      throw Object.assign(new PaymentRequestError('この請求はすでに再発行済みです。'), { status: 409 });
+    }
+    if (!original.isExpired) {
+      throw Object.assign(new PaymentRequestError('有効期限内の請求は再発行できません。'), { status: 400 });
+    }
+    if (!getUser(original.requesterAccountNumber)) {
+      throw new PaymentRequestError('請求者が見つかりません。');
+    }
+
+    const newPaymentRequestId = randomUUID();
+    const createdAt = new Date().toISOString();
+    db.prepare(
+      'INSERT INTO paymentRequests (paymentRequestId, amount, message, requesterAccountNumber, createdAt) VALUES (?, ?, ?, ?, ?)',
+    ).run(newPaymentRequestId, original.amount, original.message, original.requesterAccountNumber, createdAt);
+
+    const updated = db
+      .prepare(
+        'UPDATE paymentRequests SET reissuedToId = ? WHERE paymentRequestId = ? AND reissuedToId IS NULL',
+      )
+      .run(newPaymentRequestId, original.paymentRequestId);
+    if (updated.changes !== 1) {
+      throw Object.assign(new PaymentRequestError('この請求はすでに再発行済みです。'), { status: 409 });
+    }
+
+    return getPaymentRequest(newPaymentRequestId);
   });
 }
 

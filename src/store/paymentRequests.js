@@ -2,6 +2,7 @@
 // POST /api/payment-requests: { amount, message, requesterAccountNumber } -> { paymentRequest }
 // GET /api/payment-requests/:paymentRequestId -> { paymentRequest }
 // POST /api/payment-requests/:paymentRequestId/pay: { payerAccountNumber } -> { paymentRequest }
+// POST /api/payment-requests/:paymentRequestId/reissue: { requesterAccountNumber } -> { paymentRequest }
 
 function readRequest(payload) {
   const request = payload?.paymentRequest ?? payload?.request;
@@ -64,4 +65,12 @@ export async function payPaymentRequest(paymentRequestId, payerAccountNumber) {
     throw new Error('支払い結果を確認できませんでした。');
   }
   return request;
+}
+
+export function reissuePaymentRequest(paymentRequestId, requesterAccountNumber) {
+  return requestJson('/api/payment-requests/' + encodeURIComponent(paymentRequestId) + '/reissue', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ requesterAccountNumber }),
+  });
 }

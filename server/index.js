@@ -6,7 +6,8 @@
 //   GET  /api/payment-requests                   … 請求の一覧を返す(?requesterAccountNumber= で絞り込み可)
 //   GET  /api/payment-requests/:paymentRequestId … 請求 1 件の詳細を返す
 //   POST /api/payment-requests                   … 請求を作る
-//   POST /api/payment-requests/:paymentRequestId/pay … 請求を支払う
+//   POST /api/payment-requests/:paymentRequestId/pay     … 請求を支払う
+//   POST /api/payment-requests/:paymentRequestId/reissue … 期限切れ請求を1回だけ再発行する
 //
 //   POST /api/requests          … 請求を作る { amount, message, requesterAccountNumber }
 //   GET  /api/requests/:paymentRequestId … 請求を取得する
@@ -15,7 +16,7 @@
 //       ダミーデータで動かす開発用で、このまま一般公開してはいけない。
 
 import express from 'express';
-import { getUsers, transfer, TransferError, createPaymentRequest, getPaymentRequest, getPaymentRequests, payPaymentRequest, PaymentRequestError } from './db.js';
+import { getUsers, transfer, TransferError, createPaymentRequest, getPaymentRequest, getPaymentRequests, payPaymentRequest, reissuePaymentRequest, PaymentRequestError } from './db.js';
 
 const PORT = 3000; // 変えるときは vite.config.js の proxy も直す
 
@@ -47,6 +48,19 @@ app.post('/api/payment-requests/:paymentRequestId/pay', (req, res) => {
       payerAccountNumber: req.body?.payerAccountNumber,
     });
     res.set('Cache-Control', 'no-store').json({ paymentRequest });
+  } catch (error) {
+    if (error instanceof PaymentRequestError) return res.status(error.status ?? 400).json({ error: error.message });
+    throw error;
+  }
+});
+
+app.post('/api/payment-requests/:paymentRequestId/reissue', (req, res) => {
+  try {
+    const paymentRequest = reissuePaymentRequest({
+      paymentRequestId: req.params.paymentRequestId,
+      requesterAccountNumber: req.body?.requesterAccountNumber,
+    });
+    res.status(201).set('Cache-Control', 'no-store').json({ paymentRequest });
   } catch (error) {
     if (error instanceof PaymentRequestError) return res.status(error.status ?? 400).json({ error: error.message });
     throw error;

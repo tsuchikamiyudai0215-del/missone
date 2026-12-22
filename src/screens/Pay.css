@@ -61,6 +61,12 @@
   border-color: #cbd5e1;
 }
 
+.pay-badge.is-expired {
+  background-color: #ffffff;
+  color: var(--color-error);
+  border-color: var(--color-error);
+}
+
 .pay-requester {
   display: flex;
   flex-direction: column;

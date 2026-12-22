@@ -1,15 +1,20 @@
-// 請求 1 件の支払い状況の画面(ステップ9) URL: /request-status/請求の番号
+// 請求 1 件の支払い状況の画面(ステップ9・10) URL: /request-status/請求の番号
 
-import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router';
-import RequestStatusCard from '../components/RequestStatusCard.jsx';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router';
+import { getPaymentLink, reissuePaymentRequest } from '../store/paymentRequests.js';
+import RequestStatusCard, { copyText } from '../components/RequestStatusCard.jsx';
 import './RequestStatus.css';
 
 export default function RequestStatus() {
   const { requestId } = useParams();
+  const navigate = useNavigate();
   const [request, setRequest] = useState(null);
   const [status, setStatus] = useState('loading');
   const [retry, setRetry] = useState(0);
+  const [reissuing, setReissuing] = useState(false);
+  const [reissueError, setReissueError] = useState('');
+  const inFlight = useRef(false);
 
   useEffect(() => {
     if (!requestId) {
@@ -18,6 +23,7 @@ export default function RequestStatus() {
     }
     let active = true;
     setStatus('loading');
+    setReissueError('');
 
     fetch(`/api/payment-requests/${encodeURIComponent(requestId)}`, {
       cache: 'no-store',
@@ -45,6 +51,43 @@ export default function RequestStatus() {
       active = false;
     };
   }, [requestId, retry]);
+
+  async function handleReissue() {
+    if (!request || inFlight.current || request.reissuedToId) return;
+    inFlight.current = true;
+    setReissuing(true);
+    setReissueError('');
+    try {
+      const created = await reissuePaymentRequest(
+        request.paymentRequestId,
+        request.requesterAccountNumber,
+      );
+      const copied = await copyText(getPaymentLink(created.paymentRequestId));
+      navigate(`/request/${encodeURIComponent(created.paymentRequestId)}`, {
+        state: { reissued: true, copied },
+        replace: true,
+      });
+    } catch (error) {
+      setReissueError(
+        error instanceof Error ? error.message : '請求リンクの再発行に失敗しました。',
+      );
+      // 別タブ等で先に再発行済みだった場合に最新状態へ同期する
+      try {
+        const res = await fetch(`/api/payment-requests/${encodeURIComponent(request.paymentRequestId)}`, {
+          cache: 'no-store',
+        });
+        if (res.ok) {
+          const payload = await res.json();
+          if (payload?.paymentRequest) setRequest(payload.paymentRequest);
+        }
+      } catch {
+        // 元のエラー表示を維持
+      }
+    } finally {
+      inFlight.current = false;
+      setReissuing(false);
+    }
+  }
 
   return (
     <main className="screen request-status">
@@ -77,7 +120,13 @@ export default function RequestStatus() {
       )}
 
       {status === 'ready' && request && (
-        <RequestStatusCard request={request} showDetail />
+        <RequestStatusCard
+          request={request}
+          showDetail
+          onReissue={handleReissue}
+          reissuing={reissuing}
+          reissueError={reissueError}
+        />
       )}
     </main>
   );

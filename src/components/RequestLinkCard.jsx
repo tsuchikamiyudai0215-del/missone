@@ -2,8 +2,14 @@ import { useEffect, useRef, useState } from 'react';
 import { formatYen } from '../utils.js';
 import './RequestLinkCard.css';
 
-export default function RequestLinkCard({ request, requesterName, link }) {
-  const [copyStatus, setCopyStatus] = useState('');
+export default function RequestLinkCard({
+  request,
+  requesterName,
+  link,
+  reissued = false,
+  initialCopyStatus = '',
+}) {
+  const [copyStatus, setCopyStatus] = useState(initialCopyStatus);
   const inputRef = useRef(null);
   const [manualCopy, setManualCopy] = useState(false);
 
@@ -31,7 +37,7 @@ export default function RequestLinkCard({ request, requesterName, link }) {
   return (
     <section className="request-link-card">
       <div className="request-link-card-success" role="img" aria-label="作成完了">✓</div>
-      <h2>請求リンクを作成しました</h2>
+      <h2>{reissued ? '請求リンクを再発行しました' : '請求リンクを作成しました'}</h2>
       <dl className="request-link-card-details">
         <div><dt>請求金額</dt><dd className="request-link-card-amount">{formatYen(request.amount)}</dd></div>
         <div><dt>メッセージ</dt><dd>{request.message || 'なし'}</dd></div>

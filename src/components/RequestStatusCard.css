@@ -32,7 +32,8 @@
   outline-offset: -2px;
 }
 
-.request-status-card-unpaid-icon {
+.request-status-card-unpaid-icon,
+.request-status-card-expired-icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -40,11 +41,20 @@
   height: 40px;
   border-radius: 50%;
   flex-shrink: 0;
+  font-size: var(--font-m);
+  font-weight: 600;
+}
+
+.request-status-card-unpaid-icon {
   border: 1px solid var(--color-border);
   background: var(--color-bg-card);
   color: var(--color-sub-text);
-  font-size: var(--font-m);
-  font-weight: 600;
+}
+
+.request-status-card-expired-icon {
+  border: 1px solid var(--color-error);
+  background: var(--color-bg);
+  color: var(--color-error);
 }
 
 .request-status-card-main {
@@ -130,6 +140,17 @@
   background: var(--color-bg-card);
   color: var(--color-sub-text);
   border: 1px solid var(--color-border);
+}
+
+.request-status-card-badge-expired {
+  background: var(--color-bg);
+  color: var(--color-error);
+  border: 1px solid var(--color-error);
+}
+
+.request-status-card-dates {
+  display: grid;
+  gap: 2px;
 }
 
 .request-status-card-message {
@@ -232,6 +253,14 @@
   cursor: pointer;
 }
 
+.request-status-card-link-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  text-align: center;
+}
+
 .request-status-card-copy-button:hover,
 .request-status-card-copy-button:active {
   background: var(--color-bg-card);
@@ -240,6 +269,48 @@
 .request-status-card-copy-button:focus-visible {
   outline: 2px solid var(--color-main-dark);
   outline-offset: 2px;
+}
+
+.request-status-card-link-url-expired {
+  color: var(--color-sub-text);
+  text-decoration: line-through;
+}
+
+.request-status-card-expired-notice {
+  margin: 0;
+  color: var(--color-error);
+  font-size: var(--font-s);
+  line-height: 1.5;
+}
+
+.request-status-card-reissue-button {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  padding: var(--space-s) var(--space);
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--color-main);
+  color: var(--color-bg);
+  font: inherit;
+  font-size: var(--font-m);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.request-status-card-reissue-button:hover:not(:disabled),
+.request-status-card-reissue-button:active:not(:disabled) {
+  background: var(--color-main-dark);
+}
+
+.request-status-card-reissue-button:focus-visible {
+  outline: 2px solid var(--color-main-dark);
+  outline-offset: 2px;
+}
+
+.request-status-card-reissue-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 .request-status-card-copy-error {
