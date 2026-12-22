@@ -1,0 +1,57 @@
+// ダミーデータ(サーバーを最初に起動したときに DB へ入れる)
+//
+// 人を増やす・残高を変えるときはここを直して、npm run db:reset を実行する。
+// ⚠️ リポジトリは公開されているので、本物の名前・口座番号・銀行コードは書かない。
+//
+// - 口座番号・銀行コード・支店番号は、先頭の 0 が消えないように文字列で書く
+// - balance(残高)は整数(円)で持つ
+// - icon は画像のパス(例: '/provided/ファイル名.png')。空なら名前の1文字目を表示する
+
+const BANK_CODE = '9999'; // 架空の銀行コード
+
+export const seedUsers = [
+  {
+    accountNumber: '1234567',
+    name: '山田 太郎',
+    kana: 'ヤマダ タロウ',
+    balance: 50000,
+    bankCode: BANK_CODE,
+    branchName: '本店',
+    branchCode: '001',
+    depositType: '普通',
+    icon: '',
+  },
+  {
+    accountNumber: '2345678',
+    name: '佐藤 花子',
+    kana: 'サトウ ハナコ',
+    balance: 30000,
+    bankCode: BANK_CODE,
+    branchName: '駅前支店',
+    branchCode: '002',
+    depositType: '普通',
+    icon: '',
+  },
+  {
+    accountNumber: '3456789',
+    name: '鈴木 一郎',
+    kana: 'スズキ イチロウ',
+    balance: 12000,
+    bankCode: BANK_CODE,
+    branchName: '中央支店',
+    branchCode: '003',
+    depositType: '普通',
+    icon: '',
+  },
+  {
+    accountNumber: '4567890',
+    name: '高橋 美咲',
+    kana: 'タカハシ ミサキ',
+    balance: 80000,
+    bankCode: BANK_CODE,
+    branchName: '本店',
+    branchCode: '001',
+    depositType: '当座',
+    icon: '',
+  },
+];

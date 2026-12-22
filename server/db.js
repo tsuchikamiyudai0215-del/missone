@@ -1,0 +1,103 @@
+// データベース(SQLite)の読み書き
+//
+// データは server/data.db というファイルに保存される(Git には上がらない)。
+// SQL を書くのはこのファイルだけにする。
+
+import { DatabaseSync } from 'node:sqlite';
+import { fileURLToPath } from 'node:url';
+import { validateAmount } from '../src/utils.js';
+import { seedUsers } from './seed.js';
+
+// テーブルの形を変えたら 1 増やす。次の起動時に、古い DB がダミーデータで作り直される
+const SCHEMA_VERSION = 2;
+
+const db = new DatabaseSync(fileURLToPath(new URL('./data.db', import.meta.url)));
+
+const CREATE_TABLES = `
+  -- ユーザー(主キー: 口座番号)
+  CREATE TABLE users (
+    accountNumber TEXT PRIMARY KEY NOT NULL,               -- 口座番号
+    name          TEXT NOT NULL,                           -- 名前
+    kana          TEXT NOT NULL,                           -- フリガナ
+    balance       INTEGER NOT NULL CHECK (balance >= 0),   -- 残高
+    bankCode      TEXT NOT NULL,                           -- 銀行コード
+    branchName    TEXT NOT NULL,                           -- 支店名
+    branchCode    TEXT NOT NULL,                           -- 支店番号
+    depositType   TEXT NOT NULL,                           -- 預金方式(普通・当座)
+    icon          TEXT NOT NULL DEFAULT ''                 -- アイコン情報
+  );
+
+  -- 取引情報(主キー: 送金ID)
+  CREATE TABLE transfers (
+    transferId        INTEGER PRIMARY KEY AUTOINCREMENT,                  -- 送金ID
+    amount            INTEGER NOT NULL CHECK (amount > 0),                -- 金額
+    createdAt         TEXT NOT NULL,                                      -- 日時
+    fromAccountNumber TEXT NOT NULL REFERENCES users(accountNumber),      -- 送金元
+    toAccountNumber   TEXT NOT NULL REFERENCES users(accountNumber),      -- 送金先
+    message           TEXT NOT NULL DEFAULT ''                            -- メッセージ(ステップ6)
+  );
+`;
+
+/** 途中で失敗したら全部なかったことにする(片方の残高だけ変わるのを防ぐ) */
+function transaction(work) {
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const result = work();
+    db.exec('COMMIT');
+    return result;
+  } catch (error) {
+    db.exec('ROLLBACK');
+    throw error;
+  }
+}
+
+/** テーブルを作り直して、ダミーデータを入れる(今までのデータは消える) */
+export function resetData() {
+  transaction(() => {
+    db.exec('DROP TABLE IF EXISTS transfers; DROP TABLE IF EXISTS users;');
+    db.exec(CREATE_TABLES);
+    const insert = db.prepare(`
+      INSERT INTO users
+        (accountNumber, name, kana, balance, bankCode, branchName, branchCode, depositType, icon)
+      VALUES
+        (:accountNumber, :name, :kana, :balance, :bankCode, :branchName, :branchCode, :depositType, :icon)
+    `);
+    for (const user of seedUsers) insert.run(user);
+    db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
+  });
+}
+
+export function getUsers() {
+  return db.prepare('SELECT * FROM users ORDER BY accountNumber').all();
+}
+
+function getUser(accountNumber) {
+  return db.prepare('SELECT * FROM users WHERE accountNumber = ?').get(accountNumber);
+}
+
+/** 入力や残高の問題で送金できないときのエラー(画面にそのまま表示してよい文) */
+export class TransferError extends Error {}
+
+/** 送金する:自分の残高を減らし、相手の残高を増やし、取引情報を残す */
+export function transfer({ fromAccountNumber, toAccountNumber, amount }) {
+  return transaction(() => {
+    const from = getUser(fromAccountNumber);
+    const to = getUser(toAccountNumber);
+    if (!from || !to) throw new TransferError('ユーザが見つかりません');
+    if (from.accountNumber === to.accountNumber) throw new TransferError('自分には送金できません');
+
+    // 画面でも同じチェックをするが、画面を通らずに送られることもあるので必ずここでも調べる
+    const { error } = validateAmount(String(amount), from.balance);
+    if (error) throw new TransferError(error);
+
+    const addBalance = db.prepare('UPDATE users SET balance = balance + ? WHERE accountNumber = ?');
+    addBalance.run(-amount, from.accountNumber);
+    addBalance.run(amount, to.accountNumber);
+    db.prepare(
+      'INSERT INTO transfers (amount, createdAt, fromAccountNumber, toAccountNumber) VALUES (?, ?, ?, ?)',
+    ).run(amount, new Date().toISOString(), from.accountNumber, to.accountNumber);
+  });
+}
+
+// 初めて起動したとき、またはテーブルの形が変わったときに作り直す
+if (db.prepare('PRAGMA user_version').get().user_version !== SCHEMA_VERSION) resetData();
