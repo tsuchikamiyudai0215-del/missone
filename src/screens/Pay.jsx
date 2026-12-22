@@ -73,6 +73,16 @@ function PayScreen({ paymentRequestId }) {
     return () => controller.abort();
   }, [paymentRequestId]);
 
+  // 期限を過ぎたら、リンク無効の画面へ移動する(開いたまま期限が来たときも)
+  const waitMs = !requestData || requestData.paidAt ? null : requestData.isExpired ? 0 : requestData.expiresInMs + 500;
+  useEffect(() => {
+    if (waitMs === null || submitting) return;
+    const timer = setTimeout(() => {
+      navigate(`/pay/${encodeURIComponent(paymentRequestId)}/expired`, { replace: true });
+    }, waitMs);
+    return () => clearTimeout(timer);
+  }, [waitMs, submitting, navigate, paymentRequestId]);
+
   const isPaid = Boolean(
     requestData &&
       (requestData.paidAt ||
@@ -155,7 +165,7 @@ function PayScreen({ paymentRequestId }) {
     );
   }
 
-  if (!requestData) return null;
+  if (!requestData || requestData.isExpired) return null;
 
   const requesterDisplay =
     requestData.requester?.name ||
