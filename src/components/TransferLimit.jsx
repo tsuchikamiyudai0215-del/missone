@@ -1,11 +1,11 @@
-// STEP4: 送金可能上限は、自分自身の現在の残高。
+// STEP4: 送金できる上限は、自分の利用可能残高。
 import { formatYen } from '../utils.js';
 import './TransferLimit.css';
 
 export default function TransferLimit({ balance }) {
   return (
     <section className="transfer-limit">
-      <h2>送金可能な上限額</h2>
+      <h2>利用可能残高</h2>
       <p>{formatYen(balance)}</p>
     </section>
   );
