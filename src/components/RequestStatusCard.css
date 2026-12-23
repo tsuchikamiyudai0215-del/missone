@@ -236,7 +236,6 @@
   line-height: 1.5;
   white-space: pre-wrap;
   word-break: break-all;
-  user-select: all;
 }
 
 /* 今使えるリンクは、請求を作ったときの画面と同じ見た目にする */

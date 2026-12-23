@@ -169,7 +169,7 @@ export function UsersProvider({ children }) {
     return (
       <main className="screen">
         <h1>データ取得</h1>
-        <p role={loadError ? 'alert' : 'status'}>{loadError || '読み込み中…'}</p>
+        <p role={loadError ? 'alert' : 'status'}>{loadError || '読み込んでいます…'}</p>
         {loadError && <button type="button" onClick={() => refreshUsers().catch(() => {})}>再取得</button>}
       </main>
     );

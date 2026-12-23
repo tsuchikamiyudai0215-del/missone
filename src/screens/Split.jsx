@@ -40,7 +40,7 @@ function SplitScreen({ splitId }) {
       <main className="screen split">
         {error
           ? <SplitResult title="割り勘を表示できません" message={error.message} />
-          : <p role="status">読み込み中…</p>}
+          : <p role="status">割り勘を読み込んでいます…</p>}
       </main>
     );
   }
@@ -67,7 +67,7 @@ function SplitScreen({ splitId }) {
     return (
       <main className="screen split">
         <SplitResult success title="支払いが完了しました"
-          message={`${split.organizer.name} さんへ ${formatYen(split.amountPerPerson)}（${split.name}）`} />
+          message={`${split.organizer.name}さんへ ${formatYen(split.amountPerPerson)}（${split.name}）`} />
       </main>
     );
   }
@@ -81,7 +81,7 @@ function SplitScreen({ splitId }) {
   if (split.status === 'expired') {
     return (
       <main className="screen split">
-        <SplitResult title="リンクの期限が切れました" message={`${split.organizer.name} さんに、もう一度作ってもらってください。`} />
+        <SplitResult title="リンクの期限が切れました" message={`${split.organizer.name}さんに、もう一度作ってもらってください。`} />
       </main>
     );
   }

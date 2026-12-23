@@ -47,7 +47,7 @@ export default function ReceivedNotice() {
           </svg>
         </span>
         <span className="received-notice-text">
-          <strong>{formatYen(total)} を受け取りました</strong>
+          <strong>{formatYen(total)}を受け取りました</strong>
           <span>{items.length === 1 ? `${first.fromName}さんから・${getDetail(first)}` : `${items.length}件の合計`}</span>
         </span>
       </button>

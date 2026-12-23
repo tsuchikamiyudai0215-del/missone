@@ -52,8 +52,8 @@ addMissingCredentials();
 // 口座番号ごとの、続けて間違えた回数(サーバーを止めると 0 に戻る)
 const failures = new Map();
 
-/** パスワードを確かめて、合鍵を返す。だめなら { error, status } を返す */
-export function login(accountNumber, password) {
+/** パスワードを確かめる。合っていれば null、だめなら { error, status } を返す(間違えた回数はログインと合わせて数える) */
+export function checkPassword(accountNumber, password) {
   const failed = failures.get(accountNumber);
   if (failed?.lockedUntil > Date.now()) {
     return { status: 429, error: '間違いが続いたため、1分ほど待ってからもう一度お試しください。' };
@@ -65,10 +65,18 @@ export function login(accountNumber, password) {
   if (!ok) {
     const count = (failed?.lockedUntil ? 0 : failed?.count ?? 0) + 1;
     failures.set(accountNumber, { count, lockedUntil: count >= MAX_FAILURES ? Date.now() + LOCK_MS : 0 });
-    return { status: 401, error: '口座番号またはパスワードが違います。' };
+    return { status: 401, error: 'パスワードが違います。' };
   }
   failures.delete(accountNumber);
-  return { token: createSession(accountNumber) };
+  return null;
+}
+
+/** パスワードを確かめて、合鍵を返す。だめなら { error, status } を返す */
+export function login(accountNumber, password) {
+  const failed = checkPassword(accountNumber, password);
+  // どちらが違うかは教えない(どの口座番号があるかを探られないようにする)
+  if (failed?.status === 401) return { status: 401, error: '口座番号またはパスワードが違います。' };
+  return failed ?? { token: createSession(accountNumber) };
 }
 
 /** 本人だと確かめた後に呼ぶ。新しい合鍵を作って返す */

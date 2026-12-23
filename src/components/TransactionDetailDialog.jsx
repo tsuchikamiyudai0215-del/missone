@@ -60,18 +60,18 @@ async function copyText(text) {
 
 function getMethodLabel(item) {
   if (item.source === 'transfer_link') {
-    return item.direction === 'in' ? 'URL送金の受取' : 'URLで送金';
+    return item.direction === 'in' ? 'URL送金の受け取り' : 'URLで送金';
   }
   if (item.source === 'payment_request') {
     if (item.isRequester) {
-      return item.direction === 'in' ? '請求リンクの受取' : '請求リンク';
+      return item.direction === 'in' ? '請求リンクの受け取り' : '請求リンク';
     }
     return '請求リンクへの支払い';
   }
   if (item.source === 'split_bill') {
     return item.direction === 'out' ? '割り勘の支払い' : '割り勘';
   }
-  return item.direction === 'in' ? '口座振込の受取' : '口座へ送金';
+  return item.direction === 'in' ? '口座への送金の受け取り' : '口座への送金';
 }
 
 function formatSignedAmount(amount, direction) {
@@ -341,7 +341,7 @@ export default function TransactionDetailDialog({
   if (isOwnTransferLink && linkDetail) {
     if (linkDetail.status === 'cancelled') {
       effectiveStatus = 'cancelled';
-      effectiveStatusLabel = '取消済み';
+      effectiveStatusLabel = '取り消し済み';
       effectiveStatusTone = 'inactive';
       effectiveDirection = 'none';
     } else if (linkDetail.status === 'expired') {
@@ -369,7 +369,7 @@ export default function TransactionDetailDialog({
     effectiveAmount = requestDetail.amount;
     if (isPaid) {
       effectiveStatus = 'paid';
-      effectiveStatusLabel = '支払済み';
+      effectiveStatusLabel = '支払い済み';
       effectiveStatusTone = 'completed';
       effectiveDirection = 'in';
     } else if (isReissued) {
@@ -404,8 +404,8 @@ export default function TransactionDetailDialog({
     effectiveStatusLabel = isFull
       ? '集金完了'
       : isExpired
-        ? `期限切れ(${progress})`
-        : `集金中(${progress})`;
+        ? `期限切れ（${progress}）`
+        : `集金中（${progress}）`;
     effectiveStatusTone = isFull ? 'completed' : isExpired ? 'inactive' : 'active';
   }
 
@@ -414,7 +414,7 @@ export default function TransactionDetailDialog({
     item.counterparty ??
     (isOwnRequest && requestDetail?.payer ? requestDetail.payer : null);
   const counterpartyLabel = item.isRequester
-    ? '支払済みアカウント'
+    ? '支払い済みアカウント'
     : effectiveDirection === 'out'
       ? '送金先'
       : '送金元';
@@ -517,7 +517,7 @@ export default function TransactionDetailDialog({
                 <span className="transaction-detail-dialog-party-account">
                   {counterparty.bankName ? `${counterparty.bankName} ` : ''}
                   {counterparty.branchName ? `${counterparty.branchName} / ` : ''}
-                  口座番号: {counterparty.accountNumber}
+                  口座番号：{counterparty.accountNumber}
                 </span>
               )}
             </div>
@@ -526,7 +526,7 @@ export default function TransactionDetailDialog({
 
         {isOwnRequest && !counterparty && (
           <div className="transaction-detail-dialog-section">
-            <span className="transaction-detail-dialog-section-label">支払状況</span>
+            <span className="transaction-detail-dialog-section-label">支払い状況</span>
             <p className="transaction-detail-dialog-muted">
               {effectiveStatus === 'reissued'
                 ? '再発行済みのため、このリンクでは支払われませんでした'
@@ -610,7 +610,7 @@ export default function TransactionDetailDialog({
           </div>
           {item.title && (
             <div>
-              <dt>タイトル</dt>
+              <dt>割り勘の名前</dt>
               <dd>{item.title}</dd>
             </div>
           )}

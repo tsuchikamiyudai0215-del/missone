@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { getShareText } from '../store/paymentRequests.js';
 import { formatYen } from '../utils.js';
+import CheckMark from './CheckMark.jsx';
 import './RequestLinkCard.css';
 
 export default function RequestLinkCard({
@@ -40,13 +41,13 @@ export default function RequestLinkCard({
 
   return (
     <section className="request-link-card">
-      <div className="request-link-card-success" role="img" aria-label="作成完了">✓</div>
+      <div className="request-link-card-success"><CheckMark color="var(--color-main)" /></div>
       <h2>{reissued ? '請求リンクを再発行しました' : '請求リンクを作成しました'}</h2>
       <dl className="request-link-card-details">
         <div><dt>請求金額</dt><dd className="request-link-card-amount">{formatYen(request.amount)}</dd></div>
         <div><dt>メッセージ</dt><dd>{request.message || 'なし'}</dd></div>
-        <div><dt>作成者</dt><dd>{requesterName}</dd></div>
-        <div><dt>作成日時</dt><dd>{date}</dd></div>
+        <div><dt>請求者</dt><dd>{requesterName}</dd></div>
+        <div><dt>請求日時</dt><dd>{date}</dd></div>
       </dl>
       <div className="request-link-card-copy">
         <span className="request-link-card-label">共有用リンク</span>

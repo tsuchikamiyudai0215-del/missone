@@ -8,14 +8,28 @@
   margin-bottom: var(--space);
 }
 
-.home-logout {
-  display: block;
-  margin: var(--space-l) auto 0;
-  padding: var(--space-s) var(--space);
-  border: 0;
-  background: none;
+/* 見出しと、右上の設定(歯車) */
+.home-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--space);
+}
+
+.home .home-header h1 {
+  margin: 0;
+}
+
+.home-settings {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: -10px -10px -10px 0; /* 押せる広さは保ったまま、見出しの高さを変えない */
+  border-radius: 50%;
   color: var(--color-sub-text);
-  font: inherit;
-  text-decoration: underline;
-  cursor: pointer;
+}
+
+.home-settings:hover {
+  background: var(--color-bg-card);
 }

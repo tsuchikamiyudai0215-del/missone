@@ -42,7 +42,7 @@ function RequestLinkScreen({ requestId }) {
         link={getPaymentLink(request.paymentRequestId)} reissued={reissued}
         initialCopyStatus={initialCopyStatus} /> :
         <section className="request-link-loading">
-          <p role={error ? 'alert' : 'status'}>{error || '請求情報を取得しています…'}</p>
+          <p role={error ? 'alert' : 'status'}>{error || '請求情報を読み込んでいます…'}</p>
           {error && <button type="button" className="request-link-back" onClick={() => {
             setError('');
             setRetry(value => value + 1);

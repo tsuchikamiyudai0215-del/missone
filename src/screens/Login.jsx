@@ -72,12 +72,12 @@ export default function Login({ onLogin }) {
 
       <form className="login-form" onSubmit={handleSubmit}>
         <div className="login-field">
-          <label htmlFor="login-account">口座番号(7桁)</label>
+          <label htmlFor="login-account">口座番号（7桁）</label>
           <input id="login-account" type="text" inputMode="numeric" autoComplete="username" maxLength={7} autoFocus
             value={accountNumber} disabled={submitting} onChange={event => setAccountNumber(event.target.value)} />
         </div>
         <div className="login-field">
-          <label htmlFor="login-password">パスワード(数字4桁)</label>
+          <label htmlFor="login-password">パスワード（数字4桁）</label>
           <input id="login-password" type="password" inputMode="numeric" autoComplete="current-password" maxLength={4}
             value={password} disabled={submitting} onChange={event => setPassword(event.target.value)} />
         </div>

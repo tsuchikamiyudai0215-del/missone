@@ -12,7 +12,7 @@ export default function SplitLinkCard({ split }) {
       await navigator.clipboard.writeText(getSplitShareText(split));
       setCopyStatus('メッセージとリンクをコピーしました。');
     } catch {
-      setCopyStatus('自動コピーできませんでした。上のリンクを長押し(右クリック)してコピーしてください。');
+      setCopyStatus('自動コピーできませんでした。上のリンクを長押し（右クリック）してコピーしてください。');
     }
   }
 

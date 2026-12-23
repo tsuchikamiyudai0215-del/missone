@@ -24,7 +24,7 @@ export default function RequestCreateForm({
       </section>
       {error && <p className="request-create-form-error" role="alert">{error}</p>}
       <button className="request-create-form-submit" type="submit" disabled={disabled}>
-        {submitting ? '作成中…' : '請求リンクを作成'}
+        {submitting ? '作成しています…' : '請求リンクを作成'}
       </button>
     </form>
   );

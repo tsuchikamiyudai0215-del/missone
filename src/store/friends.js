@@ -4,7 +4,7 @@ import { apiFetch } from './session.js';
 /** 自分が登録しているフレンドの一覧。{ accountNumber, name, icon } の配列を返す */
 export async function getFriends(signal) {
   const response = await apiFetch('/api/friends', { cache: 'no-store', signal });
-  if (!response.ok) throw new Error('フレンドを取得できませんでした。');
+  if (!response.ok) throw new Error('友達一覧を取得できませんでした。');
   const { friends } = await response.json();
   return friends;
 }

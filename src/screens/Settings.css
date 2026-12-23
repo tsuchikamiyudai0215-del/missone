@@ -1,0 +1,53 @@
+.settings-back {
+  color: var(--color-main-dark);
+  font-size: var(--font-m);
+  text-decoration: none;
+}
+
+.settings header h1 {
+  margin-top: var(--space-s);
+}
+
+.settings-list {
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  list-style: none;
+  overflow: hidden;
+}
+
+.settings-list li + li {
+  border-top: 1px solid var(--color-border);
+}
+
+.settings-list button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 56px;
+  padding: var(--space-s) var(--space);
+  border: 0;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.settings-list button:hover,
+.settings-list button:active {
+  background: var(--color-bg-card);
+}
+
+.settings-list button:focus-visible {
+  outline: 2px solid var(--color-main);
+  outline-offset: -2px;
+}
+
+.settings-chevron {
+  color: var(--color-sub-text);
+  font-size: 20px;
+}

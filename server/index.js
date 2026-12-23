@@ -116,7 +116,7 @@ app.get('/api/payment-requests', (req, res) => {
 
 app.get('/api/payment-requests/:paymentRequestId', (req, res) => {
   const paymentRequest = getPaymentRequest(req.params.paymentRequestId);
-  if (!paymentRequest) return res.status(404).json({ error: '請求が見つかりません' });
+  if (!paymentRequest) return res.status(404).json({ error: '請求が見つかりません。' });
   // 再発行する前の請求は、請求した本人にだけ見せる
   if (paymentRequest.requesterAccountNumber === req.accountNumber) {
     paymentRequest.previousRequests = getPreviousRequests(paymentRequest.paymentRequestId);
@@ -147,11 +147,11 @@ app.post('/api/transfers', (req, res) => {
     typeof amount !== 'number' ||
     typeof message !== 'string'
   ) {
-    return res.status(400).json({ error: '送金の内容が正しくありません' });
+    return res.status(400).json({ error: '送金の内容が正しくありません。' });
   }
   const trimmedMessage = message.trim();
   if (trimmedMessage.length > 100) {
-    return res.status(400).json({ error: 'メッセージは100文字以内で入力してください' });
+    return res.status(400).json({ error: 'メッセージは100文字以内で入力してください。' });
   }
   try {
     transfer({ requestId, fromAccountNumber: req.accountNumber, toAccountNumber, amount, message: trimmedMessage });
@@ -262,7 +262,7 @@ app.post('/api/splits/:splitId/pay', (req, res) => {
 // 予想外のエラー。詳しい内容はターミナルにだけ出す
 app.use((error, req, res, next) => {
   console.error(error);
-  res.status(error.status ?? 500).json({ error: 'サーバーでエラーが起きました' });
+  res.status(error.status ?? 500).json({ error: 'サーバーでエラーが起きました。' });
 });
 
 app.listen(PORT, '127.0.0.1', (error) => {

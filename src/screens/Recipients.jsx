@@ -147,7 +147,7 @@ export default function Recipients() {
         <Link className="recipients-back" to="/">
           ‹ ホーム
         </Link>
-        <h1>送金相手を選択</h1>
+        <h1>送金先を選択</h1>
       </header>
 
       <SendMethodTabs />

@@ -3,16 +3,9 @@
   gap: var(--space);
 }
 .request-link-card-success {
-  margin: var(--space-s) auto 0;
   display: grid;
-  place-items: center;
-  width: 64px;
-  height: 64px;
-  border: 2px solid var(--color-main);
-  color: var(--color-main);
-  border-radius: 50%;
-  font-size: 36px;
-  font-weight: bold;
+  justify-items: center;
+  margin-top: var(--space-s);
 }
 .request-link-card h2 {
   font-size: 18px;

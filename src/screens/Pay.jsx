@@ -3,12 +3,9 @@ import { useNavigate, useParams } from 'react-router';
 import { useUsers } from '../store/UsersContext.jsx';
 import { getPaymentRequest, payPaymentRequest } from '../store/paymentRequests.js';
 import { prepareTransferCompleteSound } from '../store/transferCompleteSound.js';
+import { formatYen } from '../utils.js';
 import UserIcon from '../components/UserIcon.jsx';
 import './Pay.css';
-
-function formatYen(amount) {
-  return `¥${Number(amount).toLocaleString('ja-JP')}`;
-}
 
 function formatDateTime(value) {
   if (!value) return '-';
@@ -236,7 +233,7 @@ const cancelPay = () => {
             type="button"
             onClick={() => navigate('/', { replace: true })}
           >
-            トップ画面に戻る
+            ホームに戻る
           </button>
         </section>
       </main>
@@ -263,10 +260,10 @@ const cancelPay = () => {
           <div className="pay-avatar" aria-hidden="true">
             <UserIcon user={requestData.requester} />
           </div>
-          <p className="pay-label">請求元</p>
+          <p className="pay-label">請求者</p>
           <h1 className="pay-name">{requesterDisplay}</h1>
           <p className="pay-sub">
-            口座番号: {maskAccount(requestData.requesterAccountNumber)}
+            口座番号：{maskAccount(requestData.requesterAccountNumber)}
           </p>
         </header>
 
@@ -278,7 +275,7 @@ const cancelPay = () => {
         <div className="pay-message-box">
           <p className="pay-message-title">メッセージ</p>
           <p className="pay-message">
-            {requestData.message || 'メッセージはありません'}
+            {requestData.message || 'なし'}
           </p>
         </div>
 
@@ -292,7 +289,7 @@ const cancelPay = () => {
             <dd>{formatYen(availableBalance ?? 0)}</dd>
           </div>
           <div className="pay-meta-row">
-            <dt>請求作成日時</dt>
+            <dt>請求日時</dt>
             <dd>{formatDateTime(requestData.createdAt)}</dd>
           </div>
           {expiresAt && (
@@ -318,7 +315,7 @@ const cancelPay = () => {
         {isPaid ? (
           <>
             <div className="pay-alert is-paid" role="status">
-              この請求はすでに支払い済みです（送金ID: {requestData.transferId ?? '-'}）。
+              この請求はすでに支払い済みです（取引番号：{requestData.transferId ?? '-'}）。
             </div>
             <button className="pay-btn" type="button" disabled>
               支払い済み
@@ -342,8 +339,8 @@ const cancelPay = () => {
           >
             {submitting && <span className="pay-spinner" aria-hidden="true" />}
             {submitting
-              ? '支払い情報を保存中...'
-              : `${formatYen(requestData.amount)} を支払う`}
+              ? '支払っています…'
+              : `${formatYen(requestData.amount)}を支払う`}
           </button>
         )}
         {/* 支払い確認ポップアップ */}
