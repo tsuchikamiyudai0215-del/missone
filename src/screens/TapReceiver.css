@@ -21,7 +21,7 @@
 /* 「〇〇さんが送ろうとしています」の知らせ */
 .tap-receiver-caller {
   position: fixed;
-  top: var(--space);
+  top: calc(var(--space) + var(--safe-top));
   left: 50%;
   z-index: 10000;
   display: flex;
