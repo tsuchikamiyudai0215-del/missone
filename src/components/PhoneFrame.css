@@ -1,0 +1,110 @@
+/* 枠の外側(パソコンで見たときだけ出る) */
+/* 窓が低いときは、比率を変えずに全体を縮める(tan(atan2()) は、長さどうしの割り算の代わり) */
+.phone {
+  position: relative;
+  height: 100vh;
+  overflow: hidden;
+}
+
+#app:has(> .phone) {
+  max-width: none;
+  background: none;
+}
+
+html:has(.phone) { scrollbar-gutter: auto; }
+
+.phone-body {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 414px;
+  height: 868px;
+  padding: 12px;
+  border-radius: 58px;
+  background: #16181b;
+  box-shadow: 0 0 0 2px #4a4f55, 0 24px 60px rgba(0, 0, 0, .28);
+  transform: translate(-50%, -50%) scale(min(1, tan(atan2(100vh - 24px, 868px))));
+}
+
+.phone-screen {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: 46px;
+  background: var(--color-bg);
+}
+
+/* 時計・カメラ・電池。アプリの上に重ねるだけで、押しても後ろのアプリに届く */
+.phone-status {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  left: 12px;
+  display: grid;
+  grid-template-columns: 1fr 110px 1fr;
+  align-items: center;
+  justify-items: center;
+  height: 54px;
+  color: var(--color-text);
+  pointer-events: none;
+}
+
+.phone-clock {
+  font-size: var(--font-l);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.phone-camera {
+  width: 110px;
+  height: 32px;
+  border-radius: 999px;
+  background: #000;
+}
+
+.phone-icons {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+/* 窓が細くて枠が入らないときは、枠を外して画面いっぱいに出す(時計の帯は残す) */
+@media (max-width: 440px) {
+  .phone-body {
+    position: static;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    border-radius: 0;
+    box-shadow: none;
+    transform: none;
+  }
+
+  .phone-screen { border-radius: 0; }
+  .phone-status { top: 0; right: 0; left: 0; }
+}
+
+/* ここから下は、枠の中のアプリに効く(main.jsx が html に in-phone を付ける) */
+:root.in-phone {
+  --safe-top: 54px;
+  scrollbar-gutter: auto;
+  scrollbar-width: none;
+}
+
+/* 上の帯の分だけ下げる。余白(padding)は画面ごとに違うので、透明な枠線で足す */
+.in-phone main { border-top: var(--safe-top) solid transparent; }
+
+/* スクロールした中身が、時計と重なって見えないようにする */
+.in-phone body::before {
+  position: fixed;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 9997;
+  height: var(--safe-top);
+  background: color-mix(in srgb, var(--color-bg) 80%, transparent);
+  backdrop-filter: blur(12px);
+  content: '';
+  pointer-events: none;
+}

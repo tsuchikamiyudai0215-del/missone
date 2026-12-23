@@ -1,7 +1,7 @@
 /* 下のタブと同じで、ポップアップ(z-index 9999 以上)の1つ下に出す */
 .received-notice {
   position: fixed;
-  top: calc(12px + env(safe-area-inset-top));
+  top: calc(12px + var(--safe-top));
   left: 50%;
   z-index: 9998;
   display: flex;
