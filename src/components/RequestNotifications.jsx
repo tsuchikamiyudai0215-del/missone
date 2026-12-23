@@ -99,12 +99,18 @@ export default function RequestNotifications({ accountNumber }) {
         return (
           <div key={kind} className={`request-notifications-banner request-notifications-${kind}`}>
             <button type="button" className="request-notifications-open" aria-label={`${messageFor(kind, items.length)} 詳細を確認`} disabled={busy} onClick={() => acknowledge(items, { go: true })}>
-              <span className="request-notifications-symbol" aria-hidden="true">!</span>
+              {/* 文字の「!」や「›」は上下にずれるので、図形で描く */}
+              <svg className="request-notifications-symbol" aria-hidden="true" viewBox="0 0 22 22" width="22" height="22" fill="none" stroke="currentColor" strokeLinecap="round">
+                <circle cx="11" cy="11" r="10.2" strokeWidth="1.5" />
+                <path d="M11 6.25v6M11 15.75v.01" strokeWidth="2" />
+              </svg>
               <span className="request-notifications-content">
                 <strong>{kind === 'expired' ? '期限切れ' : '未入金'} {items.length}件</strong>
                 <span>{kind === 'expired' ? '請求リンクの有効期限切れ' : '入金が確認できていません'}</span>
               </span>
-              <span className="request-notifications-chevron" aria-hidden="true">›</span>
+              <svg className="request-notifications-chevron" aria-hidden="true" viewBox="0 0 8 12" width="8" height="12" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M2 2l4 4-4 4" />
+              </svg>
             </button>
             <button type="button" className="request-notifications-hide" aria-label={`${titleFor(kind)}・現在の${items.length}件を次回から表示しない`} disabled={busy} onClick={() => acknowledge(items, { hide: true })}>次回から表示しない</button>
           </div>
