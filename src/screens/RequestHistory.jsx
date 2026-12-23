@@ -127,7 +127,7 @@ export default function RequestHistory() {
 
       {!noticeFilter && <HistoryTabs activeTab={activeTab} onChange={setActiveTab} />}
 
-      {status === 'loading' && <p role="status">取引履歴を読み込んでいます…</p>}
+      {status === 'loading' && <p className="loading-text" role="status">取引履歴を読み込んでいます…</p>}
 
       {status === 'error' && (
         <div className="request-history-error">

@@ -11,6 +11,7 @@
 //   GET  /api/recipients/search                  … 銀行コードと口座番号(7桁)から送金先を検索する
 //   POST /api/transfers                          … 送金する。{ requestId, fromAccountNumber, toAccountNumber, amount, message } を受け取り、
 //                                                  送金後のユーザの一覧を返す
+//   GET  /api/received?after=送金ID              … その送金より後に、自分に届いたお金を返す(届いた知らせに使う)
 //   GET  /api/payment-requests                   … 請求の一覧を返す(自分が作った分だけ)
 //   GET  /api/payment-requests/:paymentRequestId … 請求 1 件の詳細を返す
 //   POST /api/payment-requests                   … 請求を作る
@@ -35,7 +36,7 @@ import { login, logout, requireLogin } from './auth.js';
 import { passkeyLoginRouter, passkeyRouter } from './passkeys.js';
 import { transferLinksRouter } from './transferLinks.js';
 import { tapRouter } from './tap.js';
-import { findRecipientByAccount, getBanks, getFriends, getUsers, transfer, TransferError, createPaymentRequest, getPaymentRequest, getPaymentRequests, getPreviousRequests, payPaymentRequest, PaymentRequestError, reissuePaymentRequest, getRequestNotices, markNoticeSeen, createSplit, getSplit, getSplits, paySplit, SplitError, getTransactionHistory } from './db.js';
+import { findRecipientByAccount, getBanks, getFriends, getUsers, transfer, TransferError, createPaymentRequest, getPaymentRequest, getPaymentRequests, getPreviousRequests, payPaymentRequest, PaymentRequestError, reissuePaymentRequest, getRequestNotices, markNoticeSeen, createSplit, getSplit, getSplits, paySplit, SplitError, getTransactionHistory, getReceived } from './db.js';
 
 const PORT = 3000; // 変えるときは vite.config.js の proxy も直す
 
@@ -102,6 +103,11 @@ app.get('/api/recipients/search', (req, res) => {
 
 app.get('/api/history', (req, res) => {
   res.set('Cache-Control', 'no-store').json({ items: getTransactionHistory(req.accountNumber) });
+});
+
+app.get('/api/received', (req, res) => {
+  const after = /^\d{1,15}$/.test(req.query.after) ? Number(req.query.after) : null;
+  res.set('Cache-Control', 'no-store').json(getReceived(req.accountNumber, after));
 });
 
 app.get('/api/payment-requests', (req, res) => {

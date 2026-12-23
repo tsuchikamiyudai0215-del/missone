@@ -1,11 +1,11 @@
 // どの画面でも下に出るタブ。App.jsx に1つだけ置く。
 // 長押しすると、つまみが指に付いてくる。離した所に一番近いタブへ移動する。
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import './BottomTabs.css';
 
-const HOLD_MS = 150; // これより長く押すと、つまみが動かせるようになる
-const MOVE_PX = 8; // これより動いたら、タップではなく「滑らせた」とみなす
+const HOLD_MS = 250; // これより長く押すと、つまみが動かせるようになる(普通のクリックでは動かさない)
+const MOVE_PX = 8; // 長押しになる前にこれより動いたら、長押しをやめる
 
 // paths は、そのタブを選択中にする URL の先頭部分
 const TABS = [
@@ -21,13 +21,24 @@ export default function BottomTabs() {
   const navigate = useNavigate();
   const barRef = useRef(null);
   const grab = useRef({}); // つまんでいる間の位置。描き直しは要らないので state にしない
+  const goTop = useRef(false);
   const current = Math.max(0, TABS.findIndex((tab) => tab.paths.includes(pathname.split('/')[1])));
 
   useEffect(() => () => clearTimeout(grab.current.timer), []);
 
+  // 新しい画面に変わるのと同時に、一番上へ戻す(先に戻すと、前の画面が一瞬飛んで見える)
+  useLayoutEffect(() => {
+    if (goTop.current) window.scrollTo(0, 0);
+    goTop.current = false;
+  }, [pathname]);
+
   function select(index) {
-    if (pathname !== TABS[index].to) navigate(TABS[index].to);
-    window.scrollTo(0, 0);
+    if (pathname === TABS[index].to) {
+      window.scrollTo(0, 0);
+      return;
+    }
+    goTop.current = true;
+    navigate(TABS[index].to);
   }
 
   function handlePointerDown(event) {
@@ -50,7 +61,6 @@ export default function BottomTabs() {
       if (Math.abs(distance) > MOVE_PX) clearTimeout(timer);
       return;
     }
-    if (Math.abs(distance) > MOVE_PX) grab.current.moved = true;
     const tabWidth = barRef.current.querySelector('button').offsetWidth;
     const position = Math.min(TABS.length - 1, Math.max(0, current + distance / tabWidth));
     grab.current.position = position;
@@ -58,12 +68,14 @@ export default function BottomTabs() {
   }
 
   function release(shouldSelect) {
-    const { timer, moved, position } = grab.current;
+    const { timer, position = current } = grab.current;
+    const target = Math.round(position);
+    const moved = target !== current; // 少し動いただけなら、普通のクリックとして扱う
     clearTimeout(timer);
     grab.current = { moved };
     barRef.current.classList.remove('is-lifted');
     barRef.current.style.removeProperty('--tab');
-    if (shouldSelect && moved) select(Math.round(position));
+    if (shouldSelect && moved) select(target);
   }
 
   // 滑らせて選んだ直後の click で、別のタブを押したことにしない(キーボードの click は detail が 0)

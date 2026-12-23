@@ -840,6 +840,36 @@ const SELECT_SETTLED_TRANSFERS = `
 `;
 
 /**
+ * 自分に届いたお金のうち、送金ID が after より新しいもの(届いた知らせに使う)。
+ * 自分で「受け取る」を押した分(送金リンク・かざして送金)は、その場で分かるので入れない。
+ * after が null のときは、どこまで届いているか(latestId)だけを返す。
+ */
+export function getReceived(accountNumber, after) {
+  const { latestId } = db
+    .prepare('SELECT COALESCE(MAX(transferId), 0) AS latestId FROM transfers WHERE toAccountNumber = ?')
+    .get(accountNumber);
+  if (after === null) return { latestId, items: [] };
+  const items = db
+    .prepare(
+      `SELECT t.transferId, t.amount, t.message, u.name AS fromName, s.name AS splitName,
+         CASE WHEN sp.splitId IS NOT NULL THEN 'split'
+              WHEN pr.paymentRequestId IS NOT NULL THEN 'request'
+              ELSE 'transfer' END AS kind
+       FROM transfers t
+       JOIN users u ON u.accountNumber = t.fromAccountNumber
+       LEFT JOIN paymentRequests pr ON pr.transferId = t.transferId
+       LEFT JOIN transferLinks tl ON tl.transferId = t.transferId
+       LEFT JOIN splitPayments sp ON sp.transferId = t.transferId
+       LEFT JOIN splits s ON s.splitId = sp.splitId
+       WHERE t.toAccountNumber = ? AND t.transferId > ?
+         AND tl.transferLinkId IS NULL AND t.requestId NOT LIKE 'tap:%'
+       ORDER BY t.transferId`,
+    )
+    .all(accountNumber, after);
+  return { latestId, items };
+}
+
+/**
  * ログインしている人の取引履歴(送金・受取・URL送金・請求・割り勘)を重複なく新しい順に返す。
  */
 export function getTransactionHistory(accountNumber) {
