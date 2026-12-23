@@ -13,7 +13,8 @@ export const seedBanks = [
   { bankCode: '9998', name: 'テスト銀行' },
 ];
 
-const BANK_CODE = '9999';
+const BANK_CODE = '9999'; // サンプル銀行
+const OTHER_BANK_CODE = '9998'; // テスト銀行
 
 export const seedUsers = [
   {
@@ -32,7 +33,7 @@ export const seedUsers = [
     name: '佐藤 花子',
     kana: 'サトウ ハナコ',
     balance: 30000,
-    bankCode: BANK_CODE,
+    bankCode: OTHER_BANK_CODE,
     branchName: '駅前支店',
     branchCode: '002',
     depositType: '普通',
@@ -54,7 +55,7 @@ export const seedUsers = [
     name: '高橋 美咲',
     kana: 'タカハシ ミサキ',
     balance: 80000,
-    bankCode: BANK_CODE,
+    bankCode: OTHER_BANK_CODE,
     branchName: '本店',
     branchCode: '001',
     depositType: '当座',
