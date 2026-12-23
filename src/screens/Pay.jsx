@@ -103,8 +103,9 @@ function PayScreen({ paymentRequestId }) {
   );
 
   const isOwnRequest = currentUser?.accountNumber === requestData?.requesterAccountNumber;
-  const balanceError = !Number.isSafeInteger(currentUser?.balance) ? '残高を確認できません。' :
-    requestData && requestData.amount > currentUser.balance ? '残高が不足しています。' : '';
+  const availableBalance = currentUser?.availableBalance ?? currentUser?.balance;
+  const balanceError = !Number.isSafeInteger(availableBalance) ? '残高を確認できません。' :
+    requestData && requestData.amount > availableBalance ? '残高が不足しています。' : '';
 
   const handlePay = async () => {
     if (!requestData || inFlight.current || isPaid || isExpired || isOwnRequest || balanceError) return;
@@ -222,8 +223,8 @@ function PayScreen({ paymentRequestId }) {
             <dd>{currentUser?.name}</dd>
           </div>
           <div className="pay-meta-row">
-            <dt>現在の残高</dt>
-            <dd>{formatYen(currentUser?.balance ?? 0)}</dd>
+            <dt>利用可能残高</dt>
+            <dd>{formatYen(availableBalance ?? 0)}</dd>
           </div>
           <div className="pay-meta-row">
             <dt>請求作成日時</dt>

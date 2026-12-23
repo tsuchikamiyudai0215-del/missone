@@ -26,6 +26,7 @@
 import express from 'express';
 import { login, logout, requireLogin } from './auth.js';
 import { passkeyLoginRouter, passkeyRouter } from './passkeys.js';
+import { transferLinksRouter } from './transferLinks.js';
 import { findRecipientByAccount, getBanks, getFriends, getUsers, transfer, TransferError, createPaymentRequest, getPaymentRequest, getPaymentRequests, getPreviousRequests, payPaymentRequest, PaymentRequestError, reissuePaymentRequest, getRequestNotices, markNoticeSeen } from './db.js';
 
 const PORT = 3000; // 変えるときは vite.config.js の proxy も直す
@@ -56,6 +57,7 @@ app.use('/api/passkeys', passkeyLoginRouter);
 
 app.use('/api', requireLogin);
 app.use('/api/passkeys', passkeyRouter);
+app.use('/api/transfer-links', transferLinksRouter);
 
 /** 自分は全部の項目、他の人は名前・アイコン・口座番号だけを返す */
 function sendUsers(req, res, status = 200) {

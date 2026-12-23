@@ -17,6 +17,7 @@ const SCHEMA_VERSION = 8;
 const HOUR = Number(process.env.REQUEST_HOUR_MS) || 60 * 60 * 1000;
 const REMIND_AFTER = 48 * HOUR;
 const EXPIRE_AFTER = 72 * HOUR;
+const TRANSFER_LINK_LIFETIME = 72 * 60 * 60 * 1000;
 
 // timeout: 他のプログラムが DB を使っているとき、すぐ失敗せずに最大 5 秒待つ
 const db = new DatabaseSync(fileURLToPath(new URL('./data.db', import.meta.url)), { timeout: 5000 });
@@ -98,6 +99,7 @@ function transaction(work) {
 export function resetData() {
   transaction(() => {
     db.exec(`
+      DROP TABLE IF EXISTS transferLinks;
       DROP TABLE IF EXISTS friends;
       DROP TABLE IF EXISTS requestPayments;
       DROP TABLE IF EXISTS paymentRequests;
@@ -106,6 +108,7 @@ export function resetData() {
     `);
     db.exec(CREATE_TABLES);
     createFriendsTable();
+    createTransferLinksTable();
     addMissingSeedData();
     db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
   });
@@ -122,6 +125,31 @@ function createFriendsTable() {
       PRIMARY KEY (accountNumber, friendAccountNumber),
       CHECK (accountNumber <> friendAccountNumber)
     );
+  `);
+}
+
+// 既存のDBに独立したテーブルを追加する。残高や他の履歴は移行不要。
+function createTransferLinksTable() {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS transferLinks (
+      transferLinkId       TEXT PRIMARY KEY NOT NULL,
+      creationId          TEXT NOT NULL,
+      fromAccountNumber   TEXT NOT NULL REFERENCES users(accountNumber),
+      amount              INTEGER NOT NULL CHECK (amount > 0),
+      message             TEXT NOT NULL,
+      createdAt           TEXT NOT NULL,
+      expiresAt           TEXT NOT NULL,
+      cancelledAt         TEXT,
+      toAccountNumber     TEXT REFERENCES users(accountNumber),
+      transferId          INTEGER UNIQUE REFERENCES transfers(transferId),
+      UNIQUE (fromAccountNumber, creationId),
+      CHECK ((transferId IS NULL) = (toAccountNumber IS NULL)),
+      CHECK (cancelledAt IS NULL OR transferId IS NULL),
+      CHECK (fromAccountNumber <> toAccountNumber)
+    );
+    CREATE INDEX IF NOT EXISTS transferLinks_active
+      ON transferLinks (fromAccountNumber, expiresAt)
+      WHERE cancelledAt IS NULL AND transferId IS NULL;
   `);
 }
 
@@ -184,19 +212,33 @@ export function findRecipientByAccount({ bankCode, accountNumber }) {
   return row ?? null;
 }
 
-/** ユーザの一覧。銀行コードにひもづく銀行名を bankName として付ける(銀行の表になければ null) */
+// 受取前の有効なリンクだけが残高を確保する。期限切れや取消の時点で利用可能残高に戻る。
+const AVAILABLE_BALANCE = `
+  users.balance - (
+    SELECT COALESCE(SUM(amount), 0) FROM transferLinks
+    WHERE fromAccountNumber = users.accountNumber
+      AND cancelledAt IS NULL AND transferId IS NULL AND expiresAt > ?
+  )
+`;
+
+/**
+ * ユーザの一覧。預金残高と、送金リンクの確保額を除いた利用可能残高を返す。
+ * 銀行コードにひもづく銀行名を bankName として付ける(銀行の表になければ null)
+ */
 export function getUsers() {
   return db
     .prepare(
-      `SELECT users.*, banks.name AS bankName
+      `SELECT users.*, banks.name AS bankName, ${AVAILABLE_BALANCE} AS availableBalance
        FROM users LEFT JOIN banks ON banks.bankCode = users.bankCode
        ORDER BY users.accountNumber`,
     )
-    .all();
+    .all(new Date().toISOString())
+    .map(user => ({ ...user, availableBalance: Math.max(0, user.availableBalance) }));
 }
 
-function getUser(accountNumber) {
-  return db.prepare('SELECT * FROM users WHERE accountNumber = ?').get(accountNumber);
+function getUser(accountNumber, now = new Date().toISOString()) {
+  return db.prepare(`SELECT users.*, ${AVAILABLE_BALANCE} AS availableBalance FROM users WHERE accountNumber = ?`)
+    .get(now, accountNumber);
 }
 
 /** 期限の状態。保存はせず、作成日時からそのつど計算する */
@@ -311,6 +353,17 @@ export function getPaymentRequest(paymentRequestId) {
 /** 入力や残高の問題で送金できないときのエラー(画面にそのまま表示してよい文) */
 export class TransferError extends Error { }
 
+// 呼び出し元のトランザクションで、残高と取引履歴を一緒に更新する。
+function recordTransfer({ requestId, fromAccountNumber, toAccountNumber, amount, message, createdAt }) {
+  const addBalance = db.prepare('UPDATE users SET balance = balance + ? WHERE accountNumber = ?');
+  addBalance.run(-amount, fromAccountNumber);
+  addBalance.run(amount, toAccountNumber);
+  return db.prepare(
+    `INSERT INTO transfers (requestId, amount, createdAt, fromAccountNumber, toAccountNumber, message)
+     VALUES (?, ?, ?, ?, ?, ?)`,
+  ).run(requestId, amount, createdAt, fromAccountNumber, toAccountNumber, message).lastInsertRowid;
+}
+
 /**
  * 送金する:自分の残高を減らし、相手の残高を増やし、取引情報を残す。
  * 同じ受付番号(requestId)で 2 回目が来たら、もう送金済みなので何もしない。
@@ -333,16 +386,146 @@ export function transfer({ requestId, fromAccountNumber, toAccountNumber, amount
     if (from.accountNumber === to.accountNumber) throw new TransferError('自分には送金できません');
 
     // 画面でも同じチェックをするが、画面を通らずに送られることもあるので必ずここでも調べる
-    const { error } = validateAmount(String(amount), from.balance);
+    const { error } = validateAmount(String(amount), from.availableBalance);
     if (error) throw new TransferError(error);
 
-    const addBalance = db.prepare('UPDATE users SET balance = balance + ? WHERE accountNumber = ?');
-    addBalance.run(-amount, from.accountNumber);
-    addBalance.run(amount, to.accountNumber);
-    db.prepare(
-      `INSERT INTO transfers (requestId, amount, createdAt, fromAccountNumber, toAccountNumber, message)
-       VALUES (?, ?, ?, ?, ?, ?)`,
-    ).run(requestId, amount, new Date().toISOString(), from.accountNumber, to.accountNumber, message);
+    recordTransfer({ requestId, fromAccountNumber, toAccountNumber, amount, message, createdAt: new Date().toISOString() });
+  });
+}
+
+export class TransferLinkError extends Error {
+  constructor(message, status = 400) {
+    super(message);
+    this.status = status;
+  }
+}
+
+const SELECT_TRANSFER_LINKS = `
+  SELECT link.*, sender.name AS senderName, recipient.name AS recipientName
+  FROM transferLinks link
+  JOIN users sender ON sender.accountNumber = link.fromAccountNumber
+  LEFT JOIN users recipient ON recipient.accountNumber = link.toAccountNumber
+`;
+
+function requireTransferLink(transferLinkId) {
+  const row = db.prepare(`${SELECT_TRANSFER_LINKS} WHERE link.transferLinkId = ?`).get(transferLinkId);
+  if (!row) throw new TransferLinkError('送金リンクが見つかりません。', 404);
+  return row;
+}
+
+function formatTransferLink(row, accountNumber, now) {
+  const isSender = row.fromAccountNumber === accountNumber;
+  const isRecipient = row.toAccountNumber === accountNumber;
+  const status = row.transferId !== null ? 'received' : row.cancelledAt ? 'cancelled' :
+    row.expiresAt <= now ? 'expired' : 'pending';
+  const summary = { transferLinkId: row.transferLinkId, status, isSender, isRecipient };
+  if (status !== 'pending' && !isSender && !isRecipient) return summary;
+  return {
+    ...summary,
+    amount: row.amount,
+    message: row.message,
+    senderName: row.senderName,
+    recipientName: row.recipientName,
+    expiresAt: row.expiresAt,
+  };
+}
+
+export function getTransferLinks(accountNumber) {
+  const now = new Date().toISOString();
+  return db.prepare(`${SELECT_TRANSFER_LINKS}
+    WHERE link.fromAccountNumber = ? ORDER BY link.createdAt DESC, link.rowid DESC`)
+    .all(accountNumber).map(row => formatTransferLink(row, accountNumber, now));
+}
+
+export function getTransferLink({ transferLinkId, accountNumber, ownerOnly = false }) {
+  const row = requireTransferLink(transferLinkId);
+  if (ownerOnly && row.fromAccountNumber !== accountNumber) {
+    throw new TransferLinkError('自分が作成したリンクだけ確認できます。', 403);
+  }
+  return formatTransferLink(row, accountNumber, new Date().toISOString());
+}
+
+export function createTransferLink({ creationId, fromAccountNumber, amount, message = '' }) {
+  if (typeof creationId !== 'string' || !/^[a-z0-9-]{1,100}$/.test(creationId) ||
+      !Number.isSafeInteger(amount) || amount < 1) {
+    throw new TransferLinkError('送金リンクの入力内容を確認してください。');
+  }
+  if (typeof message !== 'string' || message.trim().length > 100) {
+    throw new TransferLinkError('メッセージは100文字以内で入力してください。');
+  }
+  const trimmedMessage = message.trim();
+  return transaction(() => {
+    const now = new Date().toISOString();
+    const existing = db.prepare(`${SELECT_TRANSFER_LINKS}
+      WHERE link.fromAccountNumber = ? AND link.creationId = ?`).get(fromAccountNumber, creationId);
+    if (existing) {
+      if (existing.amount !== amount || existing.message !== trimmedMessage) {
+        throw new TransferLinkError('同じ受付番号で異なる内容のリンクは作成できません。', 409);
+      }
+      return formatTransferLink(existing, fromAccountNumber, now);
+    }
+
+    const sender = getUser(fromAccountNumber, now);
+    if (!sender) throw new TransferLinkError('送金元の口座を確認できません。');
+    const { error } = validateAmount(String(amount), sender.availableBalance);
+    if (error) throw new TransferLinkError(error);
+
+    const transferLinkId = randomUUID();
+    const expiresAt = new Date(Date.parse(now) + TRANSFER_LINK_LIFETIME).toISOString();
+    db.prepare(`INSERT INTO transferLinks
+      (transferLinkId, creationId, fromAccountNumber, amount, message, createdAt, expiresAt)
+      VALUES (?, ?, ?, ?, ?, ?, ?)`).run(transferLinkId, creationId, fromAccountNumber, amount, trimmedMessage, now, expiresAt);
+    return formatTransferLink(requireTransferLink(transferLinkId), fromAccountNumber, now);
+  });
+}
+
+function requirePendingTransferLink(link) {
+  if (link.status === 'expired') throw new TransferLinkError('送金リンクの有効期限が切れています。', 410);
+  if (link.status === 'cancelled') throw new TransferLinkError('この送金リンクは取り消されました。', 410);
+  if (link.status === 'received') throw new TransferLinkError('この送金リンクはすでに受け取り済みです。', 409);
+}
+
+export function cancelTransferLink({ transferLinkId, accountNumber }) {
+  return transaction(() => {
+    const now = new Date().toISOString();
+    const row = requireTransferLink(transferLinkId);
+    const link = formatTransferLink(row, accountNumber, now);
+    if (!link.isSender) throw new TransferLinkError('自分が作成したリンクだけ取り消せます。', 403);
+    if (link.status === 'cancelled') return link;
+    requirePendingTransferLink(link);
+    db.prepare('UPDATE transferLinks SET cancelledAt = ? WHERE transferLinkId = ?').run(now, transferLinkId);
+    return formatTransferLink({ ...row, cancelledAt: now }, accountNumber, now);
+  });
+}
+
+export function receiveTransferLink({ transferLinkId, accountNumber }) {
+  return transaction(() => {
+    const now = new Date().toISOString();
+    const row = requireTransferLink(transferLinkId);
+    const link = formatTransferLink(row, accountNumber, now);
+    if (link.isSender) throw new TransferLinkError('自分で作成したリンクは受け取れません。', 403);
+    if (link.status === 'received' && link.isRecipient) return link;
+    requirePendingTransferLink(link);
+
+    const sender = getUser(row.fromAccountNumber, now);
+    const recipient = getUser(accountNumber, now);
+    if (!sender || !recipient) throw new TransferLinkError('送金に必要な口座を確認できません。');
+    if (sender.availableBalance < 0) throw new TransferLinkError('送金元の残高が不足しています。', 409);
+    if (!Number.isSafeInteger(recipient.balance + row.amount)) {
+      throw new TransferLinkError('受取先の残高上限を超えています。');
+    }
+
+    const transferId = recordTransfer({
+      requestId: randomUUID(),
+      fromAccountNumber: row.fromAccountNumber,
+      toAccountNumber: accountNumber,
+      amount: row.amount,
+      message: row.message,
+      createdAt: now,
+    });
+    db.prepare('UPDATE transferLinks SET toAccountNumber = ?, transferId = ? WHERE transferLinkId = ?')
+      .run(accountNumber, transferId, transferLinkId);
+    return formatTransferLink(requireTransferLink(transferLinkId), accountNumber, now);
   });
 }
 
@@ -463,20 +646,21 @@ export function payPaymentRequest({ paymentRequestId, payerAccountNumber }) {
     const requester = getUser(request.requesterAccountNumber);
     if (!payer || !requester) throw new PaymentRequestError('ユーザーが見つかりません。');
     if (payer.accountNumber === requester.accountNumber) throw new PaymentRequestError('自分の請求には支払えません。');
-    const { error } = validateAmount(String(request.amount), payer.balance);
+    const { error } = validateAmount(String(request.amount), payer.availableBalance);
     if (error) throw new PaymentRequestError(error);
     if (!Number.isSafeInteger(requester.balance + request.amount)) throw new PaymentRequestError('受取先の残高上限を超えています。');
 
     const paidAt = new Date().toISOString();
-    const addBalance = db.prepare('UPDATE users SET balance = balance + ? WHERE accountNumber = ?');
-    addBalance.run(-request.amount, payer.accountNumber);
-    addBalance.run(request.amount, requester.accountNumber);
-    const result = db.prepare(`INSERT INTO transfers
-      (requestId, amount, createdAt, fromAccountNumber, toAccountNumber, message)
-      VALUES (?, ?, ?, ?, ?, ?)`)
-      .run(randomUUID(), request.amount, paidAt, payer.accountNumber, requester.accountNumber, request.message);
+    const transferId = recordTransfer({
+      requestId: randomUUID(),
+      amount: request.amount,
+      createdAt: paidAt,
+      fromAccountNumber: payer.accountNumber,
+      toAccountNumber: requester.accountNumber,
+      message: request.message,
+    });
     db.prepare(`UPDATE paymentRequests SET payerAccountNumber = ?, transferId = ?, paidAt = ?
-      WHERE paymentRequestId = ?`).run(payer.accountNumber, result.lastInsertRowid, paidAt, paymentRequestId);
+      WHERE paymentRequestId = ?`).run(payer.accountNumber, transferId, paidAt, paymentRequestId);
     return getPaymentRequest(paymentRequestId);
   });
 }
@@ -507,4 +691,5 @@ if (version === 6 || version === 7) {
   resetData();
 }
 createFriendsTable();
+createTransferLinksTable();
 transaction(addMissingSeedData);
