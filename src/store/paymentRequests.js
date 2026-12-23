@@ -62,19 +62,19 @@ export function reissuePaymentRequest(paymentRequestId, requesterAccountNumber) 
   });
 }
 
-/** 請求した人への、まだ見ていない通知の一覧 */
-export async function getRequestNotices(requesterAccountNumber) {
-  const response = await apiFetch('/api/request-notices?requesterAccountNumber=' + encodeURIComponent(requesterAccountNumber),
+/** 請求した人への通知一覧。includeSeen なら確認済みのバナーも含める。 */
+export async function getRequestNotices(requesterAccountNumber, { includeSeen = false } = {}) {
+  const response = await apiFetch('/api/request-notices?requesterAccountNumber=' + encodeURIComponent(requesterAccountNumber) + (includeSeen ? '&includeSeen=1' : ''),
     { cache: 'no-store' });
   if (!response.ok) throw new Error('お知らせを取得できませんでした。');
   return (await response.json()).notices;
 }
 
-export async function markNoticeSeen({ paymentRequestId, kind }, requesterAccountNumber) {
+export async function markNoticeSeen({ paymentRequestId, kind }, requesterAccountNumber, { hide = false } = {}) {
   const response = await apiFetch('/api/request-notices/' + encodeURIComponent(paymentRequestId) + '/seen', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ requesterAccountNumber, kind }),
+    body: JSON.stringify({ requesterAccountNumber, kind, hide }),
   });
   if (!response.ok) throw new Error('お知らせを確認済みにできませんでした。');
 }

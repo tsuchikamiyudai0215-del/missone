@@ -15,6 +15,7 @@
   --color-bg-card: #f1f3f5;    /* カードの背景 */
   --color-border: #dee2e6;     /* 枠線 */
   --color-error: #e03131;      /* エラーメッセージ */
+  --color-warning: #956000;    /* 未入金などの注意通知 */
 
   /* 余白 */
   --space-s: 8px;

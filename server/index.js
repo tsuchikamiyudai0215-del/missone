@@ -152,18 +152,19 @@ app.post('/api/payment-requests/:paymentRequestId/reissue', (req, res) => {
   }
 });
 
-// 請求した人への通知(48時間たっても未払い・72時間で期限切れ)のうち、まだ見ていないもの
+// 請求した人への通知。includeSeen=1 で確認済みのバナーも取得する。
 app.get('/api/request-notices', (req, res) => {
-  res.set('Cache-Control', 'no-store').json({ notices: getRequestNotices(req.accountNumber) });
+  res.set('Cache-Control', 'no-store').json({ notices: getRequestNotices(req.accountNumber, { includeSeen: req.query.includeSeen === '1' }) });
 });
 
-// 通知を見たことを記録する { requesterAccountNumber, kind }
+// 通知を見たことを記録する。hide=true なら同じ種類のバナーも非表示にする。
 app.post('/api/request-notices/:paymentRequestId/seen', (req, res) => {
   try {
     markNoticeSeen({
       paymentRequestId: req.params.paymentRequestId,
       requesterAccountNumber: req.accountNumber,
       kind: req.body?.kind,
+      hide: req.body?.hide === true,
     });
     res.json({ ok: true });
   } catch (error) {
