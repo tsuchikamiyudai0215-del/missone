@@ -1,7 +1,6 @@
 // サーバー(バック)の入り口
 //
-//   GET  /api/login-users                        … ログイン画面で選ぶ人の一覧
-//   POST /api/login                              … ログインする { accountNumber, pin } → { token }。以後は Authorization: Bearer で token を送る
+//   POST /api/login                              … ログインする { accountNumber, password } → { token }。以後は Authorization: Bearer で token を送る
 //   POST /api/logout                             … ログアウトする
 //   ここから下は、ログインしていないと使えない(401)
 //
@@ -31,16 +30,13 @@ app.use(express.json());
 
 const toPublicUser = ({ accountNumber, name, icon }) => ({ accountNumber, name, icon });
 
-app.get('/api/login-users', (req, res) => {
-  res.json({ users: getUsers().map(toPublicUser) });
-});
-
 app.post('/api/login', (req, res) => {
-  const { accountNumber, pin } = req.body ?? {};
-  if (typeof accountNumber !== 'string' || typeof pin !== 'string' || !/^\d{4}$/.test(pin)) {
-    return res.status(400).json({ error: '暗証番号は4桁の数字で入力してください。' });
+  const { accountNumber, password } = req.body ?? {};
+  if (typeof accountNumber !== 'string' || !/^\d{7}$/.test(accountNumber) ||
+      typeof password !== 'string' || !/^\d{4}$/.test(password)) {
+    return res.status(400).json({ error: '口座番号は7桁、パスワードは4桁の数字で入力してください。' });
   }
-  const result = login(accountNumber, pin);
+  const result = login(accountNumber, password);
   if (result.error) return res.status(result.status).json({ error: result.error });
   res.set('Cache-Control', 'no-store').json({ token: result.token });
 });

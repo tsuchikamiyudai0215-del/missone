@@ -1,25 +1,26 @@
 // ログイン
 //
-// 暗証番号が合っていたら「合鍵」(トークン)を作って画面に渡す。
+// パスワードが合っていたら「合鍵」(トークン)を作って画面に渡す。
 // 画面は毎回その合鍵を付けて送ってくるので、誰の操作かをサーバーが判断できる。
 // 合鍵は窓ごとに覚えるので(src/store/session.js)、窓を並べると別の人になれる。
 //
-// - 暗証番号と合鍵は、元に戻せない形に変えてから保存する。DB を見られても使えないようにするため
+// - パスワードと合鍵は、元に戻せない形に変えてから保存する。DB を見られても使えないようにするため
 // - 続けて間違えると、しばらくログインできなくなる
 
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 import { db } from './db.js';
-import { seedPins } from './seed.js';
+import { seedPasswords } from './seed.js';
 
 const SESSION_MS = 12 * 60 * 60 * 1000; // 合鍵の期限(12時間)
 const MAX_FAILURES = 5; // 続けて間違えられる回数。4桁は総当たりされやすいので制限する
 const LOCK_MS = 60 * 1000;
 
 db.exec(`
-  CREATE TABLE IF NOT EXISTS credentials (
+  DROP TABLE IF EXISTS credentials; -- 前の形(pinHash)の表。下の passwords に置きかえた
+  CREATE TABLE IF NOT EXISTS passwords (
     accountNumber TEXT PRIMARY KEY NOT NULL,  -- 口座番号
     salt          TEXT NOT NULL,              -- 人ごとに違う、変換用の文字
-    pinHash       TEXT NOT NULL               -- 変換した暗証番号
+    passwordHash  TEXT NOT NULL               -- 変換したパスワード
   );
   CREATE TABLE IF NOT EXISTS sessions (
     tokenHash     TEXT PRIMARY KEY NOT NULL,  -- 変換した合鍵
@@ -28,22 +29,22 @@ db.exec(`
   );
 `);
 
-const hashPin = (pin, salt) => scryptSync(pin, salt, 32);
+const hashPassword = (password, salt) => scryptSync(password, salt, 32);
 const hashToken = (token) => createHash('sha256').update(token).digest('hex');
 
-/** 暗証番号をダミーデータ(seed.js の seedPins)に戻す */
+/** パスワードをダミーデータ(seed.js の seedPasswords)に戻す */
 export function resetCredentials() {
-  db.exec('DELETE FROM credentials');
+  db.exec('DELETE FROM passwords');
   addMissingCredentials();
 }
 
 function addMissingCredentials() {
-  const exists = db.prepare('SELECT 1 FROM credentials WHERE accountNumber = ?');
-  const insert = db.prepare('INSERT INTO credentials (accountNumber, salt, pinHash) VALUES (?, ?, ?)');
-  for (const [accountNumber, pin] of Object.entries(seedPins)) {
+  const exists = db.prepare('SELECT 1 FROM passwords WHERE accountNumber = ?');
+  const insert = db.prepare('INSERT INTO passwords (accountNumber, salt, passwordHash) VALUES (?, ?, ?)');
+  for (const [accountNumber, password] of Object.entries(seedPasswords)) {
     if (exists.get(accountNumber)) continue;
     const salt = randomBytes(16).toString('hex');
-    insert.run(accountNumber, salt, hashPin(pin, salt).toString('hex'));
+    insert.run(accountNumber, salt, hashPassword(password, salt).toString('hex'));
   }
 }
 addMissingCredentials();
@@ -51,20 +52,20 @@ addMissingCredentials();
 // 口座番号ごとの、続けて間違えた回数(サーバーを止めると 0 に戻る)
 const failures = new Map();
 
-/** 暗証番号を確かめて、合鍵を返す。だめなら { error, status } を返す */
-export function login(accountNumber, pin) {
+/** パスワードを確かめて、合鍵を返す。だめなら { error, status } を返す */
+export function login(accountNumber, password) {
   const failed = failures.get(accountNumber);
   if (failed?.lockedUntil > Date.now()) {
     return { status: 429, error: '間違いが続いたため、1分ほど待ってからもう一度お試しください。' };
   }
-  const row = db.prepare('SELECT * FROM credentials WHERE accountNumber = ?').get(accountNumber);
-  const ok = row && timingSafeEqual(hashPin(pin, row.salt), Buffer.from(row.pinHash, 'hex'));
+  const row = db.prepare('SELECT * FROM passwords WHERE accountNumber = ?').get(accountNumber);
+  // 口座番号がないときも同じ計算と同じ返事をする(どの口座番号があるかを探られないようにする)
+  const hash = hashPassword(password, row?.salt ?? 'no-such-account');
+  const ok = row && timingSafeEqual(hash, Buffer.from(row.passwordHash, 'hex'));
   if (!ok) {
-    if (row) {
-      const count = (failed?.lockedUntil ? 0 : failed?.count ?? 0) + 1;
-      failures.set(accountNumber, { count, lockedUntil: count >= MAX_FAILURES ? Date.now() + LOCK_MS : 0 });
-    }
-    return { status: 401, error: '暗証番号が違います。' };
+    const count = (failed?.lockedUntil ? 0 : failed?.count ?? 0) + 1;
+    failures.set(accountNumber, { count, lockedUntil: count >= MAX_FAILURES ? Date.now() + LOCK_MS : 0 });
+    return { status: 401, error: '口座番号またはパスワードが違います。' };
   }
   failures.delete(accountNumber);
 

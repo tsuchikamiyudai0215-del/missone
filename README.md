@@ -63,14 +63,14 @@ npm run dev
 
 ### ログイン
 
-最初にログイン画面が出ます。人を選んで、暗証番号(4桁)を入れます。確認用の暗証番号は `server/seed.js` の `seedPins` にあります。
+最初にログイン画面が出ます。口座番号(7桁)とパスワード(数字4桁)を入れます。確認用のものは `server/seed.js` の `seedPasswords` にあります。
 
 - ログインは **窓(タブ)ごと**。窓を 2 つ並べて別々の人でログインすると、送金が相手に届く様子を確認できる
 - 再読み込みしても残り、窓を閉じるか「ログアウト」を押すと終わる
 - ログインせずに請求リンクを開くと、ログインした後に支払い画面へ進む
 - 送金や支払いをするのは、サーバーが合鍵から判断した本人。画面から他人の口座番号を送っても断る
 - 他の人の残高は、サーバーが返さない
-- 暗証番号を 5 回続けて間違えると、1 分間ログインできない
+- パスワードを 5 回続けて間違えると、1 分間ログインできない
 
 サーバーの `/api` を呼ぶときは、`fetch` ではなく `src/store/session.js` の `apiFetch` を使います。
 
@@ -130,8 +130,7 @@ npm run db:reset
 
 | 依頼 | 内容 |
 |---|---|
-| `GET /api/login-users` | ログイン画面で選ぶ人の一覧を返す |
-| `POST /api/login` | `accountNumber`, `pin` を確かめて `{ token }` を返す。下の依頼には `Authorization: Bearer token` を付ける |
+| `POST /api/login` | `accountNumber`, `password` を確かめて `{ token }` を返す。下の依頼には `Authorization: Bearer token` を付ける |
 | `POST /api/logout` | 合鍵を使えなくする |
 | `GET /api/users` | ユーザの一覧を返す。残高などは自分の分だけ |
 | `POST /api/transfers` | 送金する。`requestId`(受付番号), `fromAccountNumber`, `toAccountNumber`, `amount`, `message`(任意)を送る。成功すると、送金後のユーザの一覧を返す |

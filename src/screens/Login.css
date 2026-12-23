@@ -1,77 +1,55 @@
-.login-users {
-  display: grid;
-  gap: var(--space-s);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.login-user,
-.login-selected {
-  display: flex;
-  align-items: center;
-  gap: var(--space);
-  width: 100%;
-  font: inherit;
-  font-weight: bold;
-  color: var(--color-text);
-}
-
-.login-user {
-  padding: var(--space-s) var(--space);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
-  background: var(--color-bg);
-  cursor: pointer;
-}
-
-.login-user:hover {
-  background: var(--color-bg-card);
-}
-
 .login-form {
   display: grid;
   gap: var(--space);
 }
 
-.login-form input {
-  width: 100%;
-  min-height: 56px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
-  font: inherit;
-  font-size: var(--font-xl);
-  letter-spacing: 0.5em;
-  text-align: center;
+.login-field {
+  display: grid;
+  gap: var(--space-s);
 }
 
-.login-submit,
-.login-back {
-  min-height: 48px;
-  border: 1px solid var(--color-main);
+.login-field label {
+  font-size: var(--font-m);
+  font-weight: bold;
+}
+
+.login-field input {
+  width: 100%;
+  min-height: 52px;
+  padding: var(--space-s) var(--space);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 20px;
+  letter-spacing: 0.1em;
+}
+
+.login-field input:focus {
+  outline: 2px solid var(--color-main);
+  outline-offset: 1px;
+}
+
+.login-submit {
+  min-height: 48px;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--color-main);
+  color: var(--color-bg);
   font: inherit;
   font-weight: 600;
   cursor: pointer;
 }
 
-.login-submit {
-  background: var(--color-main);
-  color: var(--color-bg);
-}
-
 .login-submit:disabled {
-  border-color: var(--color-border);
   background: var(--color-border);
   color: var(--color-sub-text);
   cursor: not-allowed;
 }
 
-.login-back {
-  background: var(--color-bg);
-  color: var(--color-main);
-}
-
 .login-error {
+  margin: 0;
   color: var(--color-error);
+  font-size: var(--font-m);
 }
