@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { getPaymentLink, reissuePaymentRequest } from '../store/paymentRequests.js';
+import { getShareText, reissuePaymentRequest } from '../store/paymentRequests.js';
 import RequestStatusCard, { copyText } from '../components/RequestStatusCard.jsx';
 import './RequestStatus.css';
 
@@ -62,7 +62,7 @@ export default function RequestStatus() {
         request.paymentRequestId,
         request.requesterAccountNumber,
       );
-      const copied = await copyText(getPaymentLink(created.paymentRequestId));
+      const copied = await copyText(getShareText(created));
       navigate(`/request/${encodeURIComponent(created.paymentRequestId)}`, {
         state: { reissued: true, copied },
         replace: true,

@@ -6,6 +6,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
+import { getShareText } from '../store/paymentRequests.js';
 import { formatYen } from '../utils.js';
 import UserIcon from './UserIcon.jsx';
 import './RequestStatusCard.css';
@@ -115,9 +116,13 @@ export default function RequestStatusCard({
     typeof window !== 'undefined'
       ? `${window.location.origin}/pay/${encodeURIComponent(request.paymentRequestId)}`
       : `/pay/${encodeURIComponent(request.paymentRequestId)}`;
+  const shareText =
+    typeof window !== 'undefined' && expiresAt
+      ? getShareText({ ...request, expiresAt })
+      : paymentUrl;
 
   async function handleCopyLink() {
-    const ok = await copyText(paymentUrl);
+    const ok = await copyText(shareText);
     setCopyState(ok ? 'copied' : 'error');
     if (timerRef.current) clearTimeout(timerRef.current);
     timerRef.current = setTimeout(() => setCopyState('idle'), 2000);
@@ -277,17 +282,17 @@ export default function RequestStatusCard({
             </>
           ) : (
             <>
-              <p className="request-status-card-link-url">{paymentUrl}</p>
+              <p className="request-status-card-link-url">{shareText}</p>
               <button
                 type="button"
                 className="request-status-card-copy-button"
                 onClick={handleCopyLink}
               >
-                {copyState === 'copied' ? 'コピーしました！' : '請求リンクをコピー'}
+                {copyState === 'copied' ? 'メッセージとリンクをコピーしました！' : '請求リンクをコピー'}
               </button>
               {copyState === 'error' && (
                 <p role="alert" className="request-status-card-copy-error">
-                  コピーできませんでした。URLを選択してコピーしてください。
+                  コピーできませんでした。テキストを選択してコピーしてください。
                 </p>
               )}
             </>
