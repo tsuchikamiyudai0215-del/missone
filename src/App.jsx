@@ -5,6 +5,9 @@
 //   /recipients         → 送金宛先一覧
 //   /transfer/u2        → 送金画面(u2 は宛先のユーザ ID)
 //   /complete           → 送金完了
+//   /transfer-link      → 送金リンク作成
+//   /transfer-link/番号 → 送金リンクの共有・確認
+//   /receive/番号       → 送金リンクから受け取る
 //   /request            → 請求を作る
 //   /request/番号       → できた請求リンクの表示
 //   /pay/番号           → 請求リンクを開いた人の支払い画面
@@ -28,6 +31,8 @@ import Home from './screens/Home.jsx';
 import Recipients from './screens/Recipients.jsx';
 import Transfer from './screens/Transfer.jsx';
 import Complete from './screens/Complete.jsx';
+import TransferLinkCreate from './screens/TransferLinkCreate.jsx';
+import TransferLinkDetails from './screens/TransferLinkDetails.jsx';
 import RequestCreate from './screens/RequestCreate.jsx';
 import RequestLink from './screens/RequestLink.jsx';
 import Pay from './screens/Pay.jsx';
@@ -46,6 +51,9 @@ export default function App() {
       <Route path="/recipients" element={<Recipients />} />
       <Route path="/transfer/:userId" element={<Transfer />} />
       <Route path="/complete" element={<Complete />} />
+      <Route path="/transfer-link" element={<TransferLinkCreate />} />
+      <Route path="/transfer-link/:transferLinkId" element={<TransferLinkDetails />} />
+      <Route path="/receive/:transferLinkId" element={<TransferLinkDetails receive />} />
       <Route path="/request" element={<RequestCreate />} />
       <Route path="/request/:requestId" element={<RequestLink />} />
       <Route path="/pay/:requestId" element={<Pay />} />
