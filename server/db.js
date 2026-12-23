@@ -105,23 +105,14 @@ export function resetData() {
       DROP TABLE IF EXISTS users;
     `);
     db.exec(CREATE_TABLES);
-    const insert = db.prepare(`
-      INSERT INTO users
-        (accountNumber, name, kana, balance, bankCode, branchName, branchCode, depositType, icon)
-      VALUES
-        (:accountNumber, :name, :kana, :balance, :bankCode, :branchName, :branchCode, :depositType, :icon)
-    `);
-    for (const user of seedUsers) insert.run(user);
-    prepareFriends();
+    createFriendsTable();
+    addMissingSeedData();
     db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
   });
 }
 
-/**
- * フレンドの表がなければ作り、空ならダミーデータを入れる。
- * 今までの表とは別に足すので、残高・送金履歴・請求は消えない
- */
-function prepareFriends() {
+/** フレンドの表がなければ作る。今までの表とは別に足すので、残高・送金履歴・請求は消えない */
+function createFriendsTable() {
   db.exec(`
     -- フレンド(主キー: 自分と友達の組)。1行が「accountNumber の人が friendAccountNumber の人を登録している」を表す。
     -- 片方だけの登録もあるので、お互いに登録しているときは向きを逆にした2行になる
@@ -132,9 +123,27 @@ function prepareFriends() {
       CHECK (accountNumber <> friendAccountNumber)
     );
   `);
-  if (db.prepare('SELECT 1 FROM friends LIMIT 1').get()) return;
-  const insert = db.prepare('INSERT INTO friends (accountNumber, friendAccountNumber) VALUES (?, ?)');
-  for (const [accountNumber, friendAccountNumber] of seedFriends) insert.run(accountNumber, friendAccountNumber);
+}
+
+/**
+ * seed.js の人のうち、まだ DB にいない人を登録する。今いる人の残高などは変えない。
+ * 新しく登録した人がいたとき(とフレンドが空のとき)だけ、フレンドのつながりも登録する
+ */
+function addMissingSeedData() {
+  const insertUser = db.prepare(`
+    INSERT OR IGNORE INTO users
+      (accountNumber, name, kana, balance, bankCode, branchName, branchCode, depositType, icon)
+    VALUES
+      (:accountNumber, :name, :kana, :balance, :bankCode, :branchName, :branchCode, :depositType, :icon)
+  `);
+  let added = 0;
+  for (const user of seedUsers) added += insertUser.run(user).changes;
+  if (added === 0 && db.prepare('SELECT 1 FROM friends LIMIT 1').get()) return;
+
+  const insertFriend = db.prepare('INSERT OR IGNORE INTO friends (accountNumber, friendAccountNumber) VALUES (?, ?)');
+  for (const [accountNumber, friends] of Object.entries(seedFriends)) {
+    for (const friendAccountNumber of friends) insertFriend.run(accountNumber, friendAccountNumber);
+  }
 }
 
 /** その人が登録しているフレンドの一覧(フリガナ順)。左側(accountNumber)が自分の行だけを探す */
@@ -471,4 +480,5 @@ if (version === 6 || version === 7) {
   // 初めて起動したとき、またはテーブルの形が大きく変わったときに作り直す
   resetData();
 }
-prepareFriends();
+createFriendsTable();
+transaction(addMissingSeedData);
