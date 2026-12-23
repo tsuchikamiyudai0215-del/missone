@@ -1,8 +1,25 @@
-import { useNavigate } from 'react-router';
+import { useEffect, useRef } from 'react';
+import { useLocation, useNavigate, useNavigationType } from 'react-router';
+import { playTransferCompleteSound } from '../store/transferCompleteSound.js';
 import './Complete.css';
 
 export default function Complete() {
   const navigate = useNavigate();
+  const { state } = useLocation();
+  const navigationType = useNavigationType();
+  const shouldPlaySound = navigationType === 'REPLACE' && state?.playCompletionSound === true;
+
+  const soundController = useRef(null);
+
+  // 画面を離れたら、まだ鳴っていない音は鳴らさない
+  useEffect(() => () => soundController.current?.abort(), []);
+
+  // チェックマークを描き始めた瞬間に鳴らす。秒数で待つと、画面の表示が遅れたときにずれる
+  const handleCheckStart = () => {
+    if (!shouldPlaySound) return;
+    soundController.current = new AbortController();
+    playTransferCompleteSound(soundController.current.signal).catch(() => {});
+  };
 
   const handleBackHome = () => {
     navigate('/');
@@ -15,6 +32,7 @@ export default function Complete() {
           <circle cx="40" cy="40" r="36" fill="none" stroke="#008000" strokeWidth="5" />
           <path
             className="check-path"
+            onAnimationStart={handleCheckStart}
             d="M24 41l11 11 22-24"
             fill="none"
             stroke="#008000"

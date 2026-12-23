@@ -1,0 +1,59 @@
+.split-create-form {
+  display: grid;
+  gap: var(--space-l);
+}
+.split-create-form-field {
+  display: grid;
+  gap: var(--space-s);
+}
+.split-create-form-field label { font-weight: bold; }
+.split-create-form-field input {
+  width: 100%;
+  min-width: 0;
+  padding: var(--space);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: inherit;
+}
+.split-create-form-field input:focus {
+  outline: 2px solid var(--color-main);
+  outline-offset: 1px;
+}
+.split-create-form-result {
+  display: grid;
+  gap: var(--space-s);
+  padding: var(--space);
+  border-radius: var(--radius);
+  background: var(--color-bg-card);
+  color: var(--color-sub-text);
+  font-size: var(--font-m);
+  text-align: center;
+}
+.split-create-form-result strong {
+  color: var(--color-text);
+  font-size: var(--font-xl);
+}
+.split-create-form-error {
+  margin: 0;
+  color: var(--color-error);
+  font-size: var(--font-m);
+}
+.split-create-form-submit {
+  width: 100%;
+  min-height: 52px;
+  padding: var(--space);
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--color-main);
+  color: var(--color-bg);
+  font: inherit;
+  font-weight: bold;
+  cursor: pointer;
+}
+.split-create-form-submit:hover:not(:disabled) { background: var(--color-main-dark); }
+.split-create-form-submit:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}

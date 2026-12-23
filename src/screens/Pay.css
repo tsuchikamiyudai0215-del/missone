@@ -260,3 +260,103 @@
     background-position: -200% 0;
   }
 }
+/* 支払い確認画面の背景 */
+.pay-confirm-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+
+  display: flex;
+  justify-content: center;
+  align-items: center;
+
+  padding: 20px;
+  background: rgba(0, 0, 0, 0.55);
+}
+
+/* 確認ウィンドウ */
+.pay-confirm-dialog {
+  width: 100%;
+  max-width: 340px;
+  box-sizing: border-box;
+
+  padding: 28px 24px;
+
+  background: var(--color-bg, #fff);
+  color: var(--color-text, #222);
+
+  border-radius: 16px;
+  box-shadow: 0 10px 35px rgba(0, 0, 0, 0.25);
+
+  text-align: center;
+
+  animation: payConfirmAppear 0.2s ease-out;
+}
+
+.pay-confirm-dialog h2 {
+  margin: 0 0 16px;
+  font-size: 20px;
+}
+
+.pay-confirm-dialog p {
+  margin: 0 0 20px;
+}
+
+.pay-confirm-amount {
+  font-size: 24px;
+  font-weight: 700;
+}
+
+/* ボタン */
+.pay-confirm-buttons {
+  display: flex;
+  gap: 12px;
+  margin-top: 24px;
+}
+
+.pay-confirm-buttons button {
+  flex: 1;
+  min-height: 46px;
+
+  border-radius: 8px;
+  font: inherit;
+  font-weight: 600;
+
+  cursor: pointer;
+}
+
+/* いいえ */
+.pay-confirm-no {
+  background: #fff;
+  color: var(--color-main, #2563eb);
+  border: 1px solid var(--color-main, #2563eb);
+}
+
+/* はい */
+.pay-confirm-yes {
+  background: var(--color-main, #2563eb);
+  color: #fff;
+  border: 1px solid var(--color-main, #2563eb);
+}
+
+.pay-confirm-buttons button:hover {
+  opacity: 0.85;
+}
+
+.pay-confirm-buttons button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* アニメーション */
+@keyframes payConfirmAppear {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}

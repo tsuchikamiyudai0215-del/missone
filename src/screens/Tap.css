@@ -1,0 +1,12 @@
+.tap-notice {
+  margin: 0 0 var(--space);
+  padding: var(--space-s) var(--space);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--color-main) 8%, var(--color-bg));
+  color: var(--color-error);
+  font-size: var(--font-m);
+}
+
+.tap-stage {
+  padding-top: var(--space);
+}

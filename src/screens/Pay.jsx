@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { useUsers } from '../store/UsersContext.jsx';
 import { getPaymentRequest, payPaymentRequest } from '../store/paymentRequests.js';
+import { prepareTransferCompleteSound } from '../store/transferCompleteSound.js';
 import UserIcon from '../components/UserIcon.jsx';
 import './Pay.css';
 
@@ -36,6 +37,7 @@ export default function PayRequest() {
 function PayScreen({ paymentRequestId }) {
   const navigate = useNavigate();
   const { currentUser, refreshUsers } = useUsers();
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
   const [requestData, setRequestData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -103,48 +105,112 @@ function PayScreen({ paymentRequestId }) {
   );
 
   const isOwnRequest = currentUser?.accountNumber === requestData?.requesterAccountNumber;
-  const balanceError = !Number.isSafeInteger(currentUser?.balance) ? '残高を確認できません。' :
-    requestData && requestData.amount > currentUser.balance ? '残高が不足しています。' : '';
+  const availableBalance = currentUser?.availableBalance ?? currentUser?.balance;
+  const balanceError = !Number.isSafeInteger(availableBalance) ? '残高を確認できません。' :
+    requestData && requestData.amount > availableBalance ? '残高が不足しています。' : '';
 
-  const handlePay = async () => {
-    if (!requestData || inFlight.current || isPaid || isExpired || isOwnRequest || balanceError) return;
+  // 「支払う」を押したとき：確認画面を表示するだけ
+const handlePay = () => {
+  if (
+    !requestData ||
+    inFlight.current ||
+    isPaid ||
+    isExpired ||
+    isOwnRequest ||
+    balanceError ||
+    submitting
+  ) {
+    return;
+  }
 
-    const effectivePayerAccount = currentUser?.accountNumber;
+  const effectivePayerAccount = currentUser?.accountNumber;
 
-    if (!effectivePayerAccount) {
-      setError('支払元の口座情報が確認できません。ログイン状態を確認してください。');
-      return;
-    }
+  if (!effectivePayerAccount) {
+    setError('支払元の口座情報が確認できません。ログイン状態を確認してください。');
+    return;
+  }
 
-    inFlight.current = true;
-    setSubmitting(true);
-    setError(null);
+  setError(null);
+  setConfirmOpen(true);
+};
 
+// 「はい」を押したとき：実際の支払い処理
+const confirmPay = async () => {
+  if (
+    !requestData ||
+    inFlight.current ||
+    isPaid ||
+    isExpired ||
+    isOwnRequest ||
+    balanceError ||
+    submitting
+  ) {
+    return;
+  }
+
+  const effectivePayerAccount = currentUser?.accountNumber;
+
+  if (!effectivePayerAccount) {
+    setConfirmOpen(false);
+    setError('支払元の口座情報が確認できません。ログイン状態を確認してください。');
+    return;
+  }
+
+  setConfirmOpen(false);
+  inFlight.current = true;
+  setSubmitting(true);
+  setError(null);
+
+  // 完了画面で鳴らす音を、ボタンを押したこの瞬間に準備する(後からだとブラウザに止められる)
+  prepareTransferCompleteSound();
+
+  try {
+    const saved = await payPaymentRequest(
+      paymentRequestId,
+      effectivePayerAccount
+    );
+
+    refreshUsers().catch(() => {});
+
+    navigate(
+      `/pay/${encodeURIComponent(saved.paymentRequestId)}/complete`,
+      { state: { playCompletionSound: true }, replace: true }
+    );
+  } catch (err) {
+    setError(
+      err instanceof Error ? err.message : '支払い処理に失敗しました。'
+    );
+
+    refreshUsers().catch(() => {});
+
+    // DBの最新状態を再取得
     try {
-      const saved = await payPaymentRequest(paymentRequestId, effectivePayerAccount);
-      refreshUsers().catch(() => {});
-      navigate(
-        `/pay/${encodeURIComponent(saved.paymentRequestId)}/complete`,
-        { replace: true }
-      );
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : '支払い処理に失敗しました。'
-      );
-      refreshUsers().catch(() => {});
-      // 通信が途切れた場合や別ユーザが先に支払った場合もDBの結果を再取得する。
-      try {
-        const latest = await getPaymentRequest(paymentRequestId);
-        setRequestData(latest);
-        if (latest.paidAt && latest.transferId != null && latest.payerAccountNumber === effectivePayerAccount) {
-          navigate(`/pay/${encodeURIComponent(paymentRequestId)}/complete`, { replace: true });
-        }
-      } catch { /* 元のエラーを残す */ }
-    } finally {
-      inFlight.current = false;
-      setSubmitting(false);
+      const latest = await getPaymentRequest(paymentRequestId);
+      setRequestData(latest);
+
+      if (
+        latest.paidAt &&
+        latest.transferId != null &&
+        latest.payerAccountNumber === effectivePayerAccount
+      ) {
+        navigate(
+          `/pay/${encodeURIComponent(paymentRequestId)}/complete`,
+          { state: { playCompletionSound: true }, replace: true }
+        );
+      }
+    } catch {
+      // 元のエラーを残す
     }
-  };
+  } finally {
+    inFlight.current = false;
+    setSubmitting(false);
+  }
+};
+
+// 「いいえ」を押したとき
+const cancelPay = () => {
+  setConfirmOpen(false);
+};
 
   if (loading) {
     return (
@@ -222,8 +288,8 @@ function PayScreen({ paymentRequestId }) {
             <dd>{currentUser?.name}</dd>
           </div>
           <div className="pay-meta-row">
-            <dt>現在の残高</dt>
-            <dd>{formatYen(currentUser?.balance ?? 0)}</dd>
+            <dt>利用可能残高</dt>
+            <dd>{formatYen(availableBalance ?? 0)}</dd>
           </div>
           <div className="pay-meta-row">
             <dt>請求作成日時</dt>
@@ -280,6 +346,54 @@ function PayScreen({ paymentRequestId }) {
               : `${formatYen(requestData.amount)} を支払う`}
           </button>
         )}
+        {/* 支払い確認ポップアップ */}
+{confirmOpen && (
+  <div
+    className="pay-confirm-overlay"
+    role="presentation"
+    onClick={cancelPay}
+  >
+    <div
+      className="pay-confirm-dialog"
+      role="alertdialog"
+      aria-modal="true"
+      aria-labelledby="pay-confirm-title"
+      aria-describedby="pay-confirm-description"
+      onClick={e => e.stopPropagation()}
+    >
+      <h2 id="pay-confirm-title">
+        支払い確認
+      </h2>
+
+      <p id="pay-confirm-description">
+        本当に支払いますか？
+      </p>
+
+      <p className="pay-confirm-amount">
+        {formatYen(requestData.amount)}
+      </p>
+
+      <div className="pay-confirm-buttons">
+        <button
+          type="button"
+          className="pay-confirm-no"
+          onClick={cancelPay}
+        >
+          いいえ
+        </button>
+
+        <button
+          type="button"
+          className="pay-confirm-yes"
+          onClick={confirmPay}
+          disabled={submitting}
+        >
+          はい
+        </button>
+      </div>
+    </div>
+  </div>
+)}
       </section>
     </main>
   );
