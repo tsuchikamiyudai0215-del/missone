@@ -286,11 +286,13 @@ function TransferForm({ recipient, balance }) {
 
       </div>
 
+
       {/* 送金確認ポップアップ */}
       {confirmOpen && (
         <div
           className="transfer-confirm-overlay"
           role="presentation"
+          onClick={cancelTransfer}
         >
           <div
             className="transfer-confirm-dialog"
@@ -298,6 +300,7 @@ function TransferForm({ recipient, balance }) {
             aria-modal="true"
             aria-labelledby="transfer-confirm-title"
             aria-describedby="transfer-confirm-description"
+            onClick={e => e.stopPropagation()}
           >
             <h2 id="transfer-confirm-title">
               送金確認
@@ -308,7 +311,6 @@ function TransferForm({ recipient, balance }) {
             </p>
 
             <div className="transfer-confirm-buttons">
-
               <button
                 type="button"
                 className="transfer-confirm-no"
@@ -325,7 +327,6 @@ function TransferForm({ recipient, balance }) {
               >
                 はい
               </button>
-
             </div>
           </div>
         </div>
