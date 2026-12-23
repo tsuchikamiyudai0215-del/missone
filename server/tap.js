@@ -217,7 +217,7 @@ tapRouter.post('/:id/accept', (req, res) => {
     try {
       // つながりの番号を受付番号にするので、2回押しても送金は1回だけ。残高もここで確かめ直す
       transfer({
-        requestId: session.id,
+        requestId: `tap:${session.id}`, // 受け取りの知らせ(getReceived)で、かざした分を見分ける
         fromAccountNumber: session.sender.accountNumber,
         toAccountNumber: session.receiver.accountNumber,
         amount: session.amount,

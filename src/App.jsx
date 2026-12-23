@@ -29,6 +29,7 @@
 
 import { Routes, Route, Navigate } from 'react-router';
 import BottomTabs from './components/BottomTabs.jsx';
+import ReceivedNotice from './components/ReceivedNotice.jsx';
 import Home from './screens/Home.jsx';
 import Recipients from './screens/Recipients.jsx';
 import Transfer from './screens/Transfer.jsx';
@@ -53,6 +54,8 @@ export default function App() {
     <>
     {/* どの画面を開いていても、かざして受け取れるようにする */}
     <TapReceiver />
+    {/* お金が届いたことを、どの画面でも知らせる */}
+    <ReceivedNotice />
     <Routes>
       <Route path="/" element={<Home />} />
       <Route path="/recipients" element={<Recipients />} />
