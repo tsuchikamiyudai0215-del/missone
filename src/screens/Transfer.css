@@ -34,7 +34,7 @@
   font: inherit;
 }
 
-/* 追加: メッセージ入力欄（任意） */
+/* メッセージ入力欄 */
 .message-input {
   display: grid;
   gap: var(--space-s);
@@ -68,25 +68,90 @@
 .message-input textarea:disabled {
   opacity: 0.6;
   cursor: not-allowed;
+}
+
+/* 送金確認画面の背景 */
+.transfer-confirm-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 20px;
+  background: rgba(0, 0, 0, 0.55);
+}
+
+/* 確認ウィンドウ */
+.transfer-confirm-dialog {
+  width: 100%;
+  max-width: 340px;
+  box-sizing: border-box;
+  padding: 28px 24px;
+  background: var(--color-bg);
+  color: var(--color-text);
+  border-radius: 16px;
+  box-shadow: 0 10px 35px rgba(0, 0, 0, 0.25);
+  text-align: center;
+  animation: confirmAppear 0.2s ease-out;
+}
+
+.transfer-confirm-dialog h2 {
+  margin: 0 0 16px;
+  font-size: 20px;
+}
+
+.transfer-confirm-dialog p {
+  margin: 0 0 24px;
+  font-size: var(--font-m);
+}
+
+/* ボタン配置 */
+.transfer-confirm-buttons {
+  display: flex;
+  gap: 12px;
+}
+
+.transfer-confirm-buttons button {
+  flex: 1;
+  min-height: 46px;
+  border-radius: 8px;
+  font: inherit;
+  font-weight: 600;
   cursor: pointer;
 }
 
-
-.transfer-confirm-button.cancel {
+/* いいえ */
+.transfer-confirm-no {
   background: var(--color-bg);
   color: var(--color-main);
+  border: 1px solid var(--color-main);
 }
 
-.transfer-confirm-button.confirm {
+/* はい */
+.transfer-confirm-yes {
   background: var(--color-main);
   color: white;
+  border: 1px solid var(--color-main);
 }
 
-.transfer-confirm-button:hover {
+.transfer-confirm-buttons button:hover {
   opacity: 0.85;
 }
 
-.transfer-confirm-button:disabled {
+.transfer-confirm-buttons button:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+/* 表示アニメーション */
+@keyframes confirmAppear {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
