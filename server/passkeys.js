@@ -32,6 +32,7 @@ db.exec(`
 `);
 
 const findByAccount = db.prepare('SELECT credentialId FROM passkeys WHERE accountNumber = ?');
+const deleteByAccount = db.prepare('DELETE FROM passkeys WHERE accountNumber = ?');
 const findById = db.prepare('SELECT * FROM passkeys WHERE credentialId = ?');
 
 // 1回だけ使える問題文(challenge)。同じ署名の使い回しを防ぐ
@@ -133,4 +134,10 @@ passkeyRouter.post('/register', async (req, res) => {
   db.prepare('INSERT INTO passkeys (credentialId, accountNumber, publicKey, counter, createdAt) VALUES (?, ?, ?, ?, ?)')
     .run(id, req.accountNumber, publicKey, counter, new Date().toISOString());
   res.status(201).json({ registered: true });
+});
+
+// POST /api/passkeys/unregister … 自分の登録を消す。前の顔・指紋では、もうログインできなくなる
+passkeyRouter.post('/unregister', (req, res) => {
+  deleteByAccount.run(req.accountNumber);
+  res.json({ registered: false });
 });
