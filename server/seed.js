@@ -13,7 +13,8 @@ export const seedBanks = [
   { bankCode: '9998', name: 'テスト銀行' },
 ];
 
-const BANK_CODE = '9999';
+const BANK_CODE = '9999'; // サンプル銀行
+const OTHER_BANK_CODE = '9998'; // テスト銀行
 
 export const seedUsers = [
   {
@@ -32,7 +33,7 @@ export const seedUsers = [
     name: '佐藤 花子',
     kana: 'サトウ ハナコ',
     balance: 30000,
-    bankCode: BANK_CODE,
+    bankCode: OTHER_BANK_CODE,
     branchName: '駅前支店',
     branchCode: '002',
     depositType: '普通',
@@ -54,12 +55,21 @@ export const seedUsers = [
     name: '高橋 美咲',
     kana: 'タカハシ ミサキ',
     balance: 80000,
-    bankCode: BANK_CODE,
+    bankCode: OTHER_BANK_CODE,
     branchName: '本店',
     branchCode: '001',
     depositType: '当座',
     icon: '',
   },
+];
+
+// フレンドのつながり。1行が「左の人 → 右の人を登録している」を表す。
+// 片方だけの登録もできる。お互いに登録しているときは、向きを逆にした行も書く
+export const seedFriends = [
+  ['1234567', '2345678'], // 山田 太郎 → 佐藤 花子(山田だけが登録)
+  ['1234567', '3456789'], // 山田 太郎 → 鈴木 一郎
+  ['3456789', '1234567'], // 鈴木 一郎 → 山田 太郎(上の行と合わせて、お互いに登録)
+  ['2345678', '3456789'], // 佐藤 花子 → 鈴木 一郎(佐藤だけが登録)
 ];
 
 // ログインのパスワード(口座番号ごと、数字4桁)。動作確認用のダミーなので、本物で使っている番号は書かない。
