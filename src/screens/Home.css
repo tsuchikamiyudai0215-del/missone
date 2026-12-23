@@ -58,6 +58,13 @@
   border-color: var(--color-main);
 }
 
+/* かざすボタンだけは、4つの下に横長で置く */
+.home-actions > .tap-navigation-button {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  min-height: 56px;
+}
+
 .home-logout {
   display: block;
   margin: var(--space-l) auto 0;
