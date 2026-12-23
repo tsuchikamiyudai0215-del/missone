@@ -9,10 +9,6 @@ import UserIcon from '../components/UserIcon.jsx';
 import AccountNumber from '../components/AccountNumber.jsx';
 import UserName from '../components/UserName.jsx';
 import BalanceCard from '../components/BalanceCard.jsx';
-import RecipientNavigationButton from '../components/RecipientNavigationButton.jsx';
-import RequestNavigationButton from '../components/RequestNavigationButton.jsx';
-import SplitNavigationButton from '../components/SplitNavigationButton.jsx';
-import RequestHistoryButton from '../components/RequestHistoryButton.jsx';
 import PasskeyRegister from '../components/PasskeyRegister.jsx';
 import RequestNotifications from '../components/RequestNotifications.jsx';
 import './Home.css';
@@ -35,12 +31,6 @@ export default function Home() {
       <AccountNumber user={currentUser} />
       <BalanceCard user={currentUser} />
 
-      <nav className="home-actions" aria-label="主な操作">
-        <RecipientNavigationButton />
-        <RequestNavigationButton />
-        <SplitNavigationButton />
-        <RequestHistoryButton />
-      </nav>
       <PasskeyRegister />
       <button type="button" className="home-logout" onClick={logout}>ログアウト</button>
     </main>

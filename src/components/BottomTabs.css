@@ -1,0 +1,92 @@
+/* 下のタブ。ポップアップ(z-index 9999 以上)の1つ下に重ねる */
+.bottom-tabs {
+  --tab: 0; /* つまみの位置(左から何番目か) */
+
+  position: fixed;
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  left: 50%;
+  z-index: 9998;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  width: calc(100% - 24px);
+  max-width: 406px;
+  padding: 5px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-bg);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--color-text) 18%, transparent);
+  transform: translateX(-50%);
+  transition: transform .4s cubic-bezier(.32, .72, 0, 1), opacity .2s;
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.bottom-tabs.at-1 { --tab: 1; }
+.bottom-tabs.at-2 { --tab: 2; }
+.bottom-tabs.at-3 { --tab: 3; }
+.bottom-tabs.at-4 { --tab: 4; }
+
+.bottom-tabs-pill {
+  position: absolute;
+  top: 5px;
+  bottom: 5px;
+  left: 5px;
+  width: calc((100% - 10px) / 5);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-main) 11%, var(--color-bg));
+  transform: translateX(calc(var(--tab) * 100%));
+  transition: transform .45s cubic-bezier(.32, .72, 0, 1);
+}
+
+.bottom-tabs button {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 7px 0 6px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--color-sub-text);
+  font: inherit;
+  font-size: var(--font-s);
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color .2s, transform .3s;
+}
+
+.bottom-tabs button:active { transform: scale(.93); }
+.bottom-tabs button[aria-current] { color: var(--color-main-dark); }
+
+.bottom-tabs button:focus-visible {
+  outline: 2px solid var(--color-main-dark);
+  outline-offset: -2px;
+}
+
+/* つまんでいる間 */
+.bottom-tabs.is-lifted { transform: translateX(-50%) scale(1.04); }
+.bottom-tabs.is-lifted .bottom-tabs-pill {
+  background: color-mix(in srgb, var(--color-main) 20%, var(--color-bg));
+  transition: none;
+}
+
+/* 画面の一番下の中身が、タブに隠れないようにする */
+#app:has(> .bottom-tabs) { --bottom-tabs-space: calc(92px + env(safe-area-inset-bottom)); }
+#app:has(> .bottom-tabs) > main { padding-bottom: var(--bottom-tabs-space); }
+
+/* スマホで文字を入力している間は、キーボードの上に出て邪魔になるので隠す */
+@media (pointer: coarse) {
+  body:has(input:focus, textarea:focus) .bottom-tabs {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bottom-tabs,
+  .bottom-tabs-pill,
+  .bottom-tabs button { transition: none; }
+}
