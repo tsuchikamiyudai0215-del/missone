@@ -1,7 +1,7 @@
 // npm run db:demo で実行する。今のデータは消さずに、画面の確認用のダミーデータを大量に足す。
 //
 // - 送金相手 46人、送金の履歴 300件、請求(支払済み・未払い・未入金・期限切れ・再発行)約120件
-// - 46人の一部を、ログインできる4人のフレンドにする(お互いに登録・片方だけの登録の両方)
+// - フレンドのつながりをランダムに作る(お互いに登録・片方だけの登録の両方)
 // - 足した送金は「過去の履歴」なので、今の残高は変わらない
 // - 足した人はログインできない(送金相手と支払者として出るだけ)
 // - 元に戻すときは npm run db:reset(すべて最初のダミーデータに戻る)
@@ -59,16 +59,28 @@ const insertRequest = db.prepare(`
   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
 `);
 
-/** 46人の一部を4人のフレンドにする。もう登録してある組は、そのままにする */
+/** min 以上 max 以下の整数をランダムに返す */
+const random = (min, max) => min + Math.floor(Math.random() * (max - min + 1));
+
+/**
+ * 50人のつながりをランダムに作る。実行するたびに違う組み合わせになる。
+ * 元の4人どうしのつながりは seed.js で決めているので、ここでは足さない。もう作ってあれば何もしない
+ */
 function addFriends() {
+  const added = db.prepare('SELECT 1 FROM friends WHERE accountNumber = ? OR friendAccountNumber = ?');
+  if (users.some(({ accountNumber }) => added.get(accountNumber, accountNumber))) return;
+
   const insert = db.prepare('INSERT OR IGNORE INTO friends (accountNumber, friendAccountNumber) VALUES (?, ?)');
-  seedUsers.forEach(({ accountNumber: me }, person) => {
-    for (let i = 0; i < 12; i++) {
-      const other = pick(users, person * 9 + i).accountNumber;
-      if (i < 10) insert.run(me, other); // 自分が登録している(10人)
-      if (i >= 6) insert.run(other, me); // 相手が登録している(6人)。最後の2人は、相手だけが登録している
+  const originals = new Set(seedUsers.map((user) => user.accountNumber));
+  const everyone = [...seedUsers, ...users].map((user) => user.accountNumber);
+  for (const me of everyone) {
+    const others = everyone.filter((other) => other !== me && !(originals.has(me) && originals.has(other)));
+    for (let count = random(3, 10); count > 0; count--) {
+      const [other] = others.splice(random(0, others.length - 1), 1); // 同じ人を2回選ばないように抜き取る
+      insert.run(me, other);
+      if (random(0, 1)) insert.run(other, me); // 半分くらいは、相手からも登録されている
     }
-  });
+  }
 }
 
 const now = Date.now();
