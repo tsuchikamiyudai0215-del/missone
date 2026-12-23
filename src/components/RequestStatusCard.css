@@ -239,6 +239,12 @@
   user-select: all;
 }
 
+/* 今使えるリンクは、請求を作ったときの画面と同じ見た目にする */
+a.request-status-card-link-url {
+  color: var(--color-main);
+  text-decoration: underline;
+}
+
 .request-status-card-copy-button {
   display: block;
   width: 100%;

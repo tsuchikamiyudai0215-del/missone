@@ -283,7 +283,7 @@ export default function RequestStatusCard({
             </>
           ) : (
             <>
-              <p className="request-status-card-link-url">{shareText}</p>
+              <a className="request-status-card-link-url" href={paymentUrl}>{paymentUrl}</a>
               <button
                 type="button"
                 className="request-status-card-copy-button"
