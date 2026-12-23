@@ -1,6 +1,7 @@
 // サーバー(バック)の入り口
 //
 //   POST /api/login                              … ログインする { accountNumber, password } → { token }。以後は Authorization: Bearer で token を送る
+//   POST /api/passkeys/login-options、/login     … 顔・指紋でログインする
 //   POST /api/logout                             … ログアウトする
 //   ここから下は、ログインしていないと使えない(401)
 //
@@ -21,6 +22,7 @@
 
 import express from 'express';
 import { login, logout, requireLogin } from './auth.js';
+import { passkeyLoginRouter, passkeyRouter } from './passkeys.js';
 import { getUsers, transfer, TransferError, createPaymentRequest, getPaymentRequest, getPaymentRequests, payPaymentRequest, PaymentRequestError, reissuePaymentRequest, getRequestNotices, markNoticeSeen } from './db.js';
 
 const PORT = 3000; // 変えるときは vite.config.js の proxy も直す
@@ -46,7 +48,11 @@ app.post('/api/logout', (req, res) => {
   res.json({ ok: true });
 });
 
+// 顔・指紋でのログイン。登録(passkeyRouter)は、ログインした後だけできる
+app.use('/api/passkeys', passkeyLoginRouter);
+
 app.use('/api', requireLogin);
+app.use('/api/passkeys', passkeyRouter);
 
 /** 自分は全部の項目、他の人は名前・アイコン・口座番号だけを返す */
 function sendUsers(req, res, status = 200) {

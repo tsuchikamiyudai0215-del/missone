@@ -1,10 +1,11 @@
-// ログイン画面(口座番号とパスワード)
+// ログイン画面(口座番号とパスワード、または登録済みの顔・指紋)
 //
 // ログインしていないとき、UsersContext.jsx がどの URL でもこの画面を代わりに出す。
 // URL は変えないので、請求リンクを開いた人は、ログインした後そのまま支払い画面に進める。
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router';
+import { canUsePasskey, loginWithPasskey } from '../store/passkeys.js';
 import { saveToken } from '../store/session.js';
 import './Login.css';
 
@@ -17,6 +18,26 @@ export default function Login({ onLogin }) {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+
+  const [passkeyReady, setPasskeyReady] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    canUsePasskey().then(ready => { if (active) setPasskeyReady(ready); }).catch(() => {});
+    return () => { active = false; };
+  }, []);
+
+  async function handlePasskey() {
+    setSubmitting(true);
+    setError('');
+    try {
+      saveToken(await loginWithPasskey());
+      await onLogin();
+    } catch (err) {
+      setError(err.message);
+      setSubmitting(false);
+    }
+  }
 
   const canSubmit = /^\d{7}$/.test(toHalfWidth(accountNumber)) && /^\d{4}$/.test(toHalfWidth(password));
 
@@ -62,6 +83,11 @@ export default function Login({ onLogin }) {
         <button type="submit" className="login-submit" disabled={!canSubmit || submitting}>
           {submitting ? 'ログインしています…' : 'ログイン'}
         </button>
+        {passkeyReady && (
+          <button type="button" className="login-passkey" disabled={submitting} onClick={handlePasskey}>
+            顔・指紋でログイン
+          </button>
+        )}
       </form>
     </main>
   );

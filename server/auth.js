@@ -68,12 +68,16 @@ export function login(accountNumber, password) {
     return { status: 401, error: '口座番号またはパスワードが違います。' };
   }
   failures.delete(accountNumber);
+  return { token: createSession(accountNumber) };
+}
 
+/** 本人だと確かめた後に呼ぶ。新しい合鍵を作って返す */
+export function createSession(accountNumber) {
   const token = randomBytes(32).toString('base64url');
   db.prepare('DELETE FROM sessions WHERE expiresAt <= ?').run(Date.now());
   db.prepare('INSERT INTO sessions (tokenHash, accountNumber, expiresAt) VALUES (?, ?, ?)')
     .run(hashToken(token), accountNumber, Date.now() + SESSION_MS);
-  return { token };
+  return token;
 }
 
 function readToken(req) {

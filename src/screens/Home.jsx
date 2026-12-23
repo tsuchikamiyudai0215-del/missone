@@ -12,6 +12,7 @@ import BalanceCard from '../components/BalanceCard.jsx';
 import RecipientNavigationButton from '../components/RecipientNavigationButton.jsx';
 import RequestNavigationButton from '../components/RequestNavigationButton.jsx';
 import RequestHistoryButton from '../components/RequestHistoryButton.jsx';
+import PasskeyRegister from '../components/PasskeyRegister.jsx';
 import './Home.css';
 
 export default function Home() {
@@ -32,6 +33,7 @@ export default function Home() {
       <RecipientNavigationButton />
       <RequestNavigationButton />
       <RequestHistoryButton />
+      <PasskeyRegister />
       <button type="button" className="home-logout" onClick={logout}>ログアウト</button>
     </main>
   );
