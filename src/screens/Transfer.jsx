@@ -49,7 +49,8 @@ function TransferScreen({ userId }) {
   }
 
   const recipient = getUserById(userId);
-  if (!currentUser || !Number.isSafeInteger(currentUser.balance) || currentUser.balance < 0 ||
+  const availableBalance = currentUser?.availableBalance ?? currentUser?.balance;
+  if (!currentUser || !Number.isSafeInteger(availableBalance) || availableBalance < 0 ||
       !recipient || recipient.accountNumber === currentUser.accountNumber) {
     return (
       <main className="screen transfer">
@@ -60,7 +61,7 @@ function TransferScreen({ userId }) {
     );
   }
 
-  return <TransferForm recipient={recipient} balance={currentUser.balance} />;
+  return <TransferForm recipient={recipient} balance={availableBalance} />;
 }
 
 function TransferForm({ recipient, balance }) {
