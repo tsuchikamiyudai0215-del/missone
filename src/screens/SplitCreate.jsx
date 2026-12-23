@@ -51,7 +51,7 @@ export default function SplitCreate() {
   return (
     <main className="screen split">
       <Link to="/" className="split-back">‹ ホーム</Link>
-      <h1>割り勘を作る</h1>
+      <h1>割り勘リンク作成</h1>
       <SplitCreateForm name={name} amount={amount} people={people} result={result}
         amountError={validated.error} inputError={inputError} error={error} disabled={disabled} submitting={submitting}
         onNameChange={change(setName)} onAmountChange={change(setAmount)} onPeopleChange={change(setPeople)}

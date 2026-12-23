@@ -21,15 +21,15 @@ function formatFullDate(value) {
 
 function getMethodLabel(item) {
   if (item.source === 'transfer_link') {
-    return item.direction === 'in' ? 'URL送金の受取' : 'URLで送金';
+    return item.direction === 'in' ? 'URL送金の受け取り' : 'URLで送金';
   }
   if (item.source === 'payment_request') {
-    return item.direction === 'out' ? '請求リンクへの支払い' : '請求リンクの受取';
+    return item.direction === 'out' ? '請求リンクへの支払い' : '請求リンクの受け取り';
   }
   if (item.source === 'split_bill') {
     return item.direction === 'out' ? '割り勘の支払い' : '割り勘';
   }
-  return item.direction === 'in' ? '口座振込の受取' : '口座へ送金';
+  return item.direction === 'in' ? '口座への送金の受け取り' : '口座への送金';
 }
 
 function formatSignedAmount(item) {
@@ -89,7 +89,7 @@ export default function TransactionDetailDialog({ item, onClose }) {
               <span className="transaction-detail-dialog-party-account">
                 {counterparty.bankName ? `${counterparty.bankName} ` : ''}
                 {counterparty.branchName ? `${counterparty.branchName} / ` : ''}
-                口座番号: {counterparty.accountNumber}
+                口座番号：{counterparty.accountNumber}
               </span>
             </div>
           </div>
@@ -102,7 +102,7 @@ export default function TransactionDetailDialog({ item, onClose }) {
           </div>
           {item.title && (
             <div>
-              <dt>タイトル</dt>
+              <dt>割り勘の名前</dt>
               <dd>{item.title}</dd>
             </div>
           )}

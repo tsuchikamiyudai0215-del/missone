@@ -22,7 +22,7 @@ export default function SplitPayCard({ split, user, error, balanceError, submitt
       </div>
       <header className="pay-requester">
         <div className="pay-avatar" aria-hidden="true"><UserIcon user={split.organizer} /></div>
-        <p className="pay-label">請求元</p>
+        <p className="pay-label">請求者</p>
         <h1 className="pay-name">{split.organizer.name}</h1>
       </header>
       <div className="pay-amount-box">
@@ -42,7 +42,7 @@ export default function SplitPayCard({ split, user, error, balanceError, submitt
       {(error || balanceError) && <div className="pay-alert" role="alert">{error || balanceError}</div>}
       <button className="pay-btn" type="button" disabled={submitting || Boolean(balanceError)} onClick={() => setConfirmOpen(true)}>
         {submitting && <span className="pay-spinner" aria-hidden="true" />}
-        {submitting ? '支払い中…' : `${formatYen(split.amountPerPerson)} を支払う`}
+        {submitting ? '支払っています…' : `${formatYen(split.amountPerPerson)}を支払う`}
       </button>
 
       {/* 支払い確認ポップアップ(請求の支払い画面と同じ見た目) */}

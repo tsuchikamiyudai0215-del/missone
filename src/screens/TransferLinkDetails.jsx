@@ -100,7 +100,7 @@ function TransferLinkScreen({ transferLinkId, receive, refreshUsers }) {
       </header>
 
       {link ? <TransferLinkCard link={link} /> :
-        !loadError && <p role="status">送金情報を取得しています…</p>}
+        !loadError && <p role="status">送金情報を読み込んでいます…</p>}
       {closedNote && <p className="transfer-link-note" role="status">{closedNote}</p>}
       {loadError && (
         <section className="transfer-link-actions">
@@ -132,7 +132,7 @@ function TransferLinkScreen({ transferLinkId, receive, refreshUsers }) {
         <p className="transfer-link-note">自分が作成した送金リンクは受け取れません。別のユーザーでリンクを開いてください。</p>
       ) : (
         <button className="transfer-link-primary" type="button" onClick={handleAction} disabled={busy}>
-          {busy ? '受け取り情報を保存しています…' : `${formatYen(link.amount)} を受け取る`}
+          {busy ? '受け取っています…' : `${formatYen(link.amount)}を受け取る`}
         </button>
       ))}
       {actionError && <p className="transfer-link-error" role="alert">{actionError}</p>}

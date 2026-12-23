@@ -37,11 +37,11 @@ export default function RecipientSearchForm({
             disabled={searching || !banks || banks.length === 0}
           >
             {(!banks || banks.length === 0) && (
-              <option value="">銀行を読み込み中…</option>
+              <option value="">銀行を読み込んでいます…</option>
             )}
             {banks?.map((bank) => (
               <option key={bank.bankCode} value={bank.bankCode}>
-                {bank.name}（銀行コード: {bank.bankCode}）
+                {bank.name}（銀行コード：{bank.bankCode}）
               </option>
             ))}
           </select>
@@ -54,7 +54,7 @@ export default function RecipientSearchForm({
               type="text"
               inputMode="numeric"
               maxLength={7}
-              placeholder="例: 5100001"
+              placeholder="例：5100001"
               className="recipient-search-form-input"
               value={accountNumber}
               onChange={(event) => onAccountNumberChange(event.target.value)}
@@ -65,7 +65,7 @@ export default function RecipientSearchForm({
               className="recipient-search-form-submit"
               disabled={searching || !bankCode || accountNumber.trim() === ''}
             >
-              {searching ? '検索中…' : '検索'}
+              {searching ? '検索しています…' : '検索'}
             </button>
           </div>
         </label>

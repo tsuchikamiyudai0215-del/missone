@@ -12,7 +12,7 @@ const TABS = [
   { label: 'ホーム', to: '/', paths: [''], icon: 'M4 11 12 4l8 7M6 9.5V20h12V9.5M10 20v-6h4v6' },
   { label: '送金', to: '/recipients', paths: ['recipients', 'transfer', 'complete', 'transfer-link', 'receive', 'tap'], icon: 'M5 19 19 5M8 5h11v11' },
   { label: '請求', to: '/request', paths: ['request', 'pay'], icon: 'M7 3h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2M9 8h6M9 12h6M9 16h4' },
-  { label: '履歴', to: '/request-history', paths: ['request-history', 'request-status'], icon: 'M9 6h12M9 12h12M9 18h12M3 6h1M3 12h1M3 18h1' },
+  { label: '取引履歴', to: '/request-history', paths: ['request-history', 'request-status'], icon: 'M9 6h12M9 12h12M9 18h12M3 6h1M3 12h1M3 18h1' },
   { label: '割り勘', to: '/split', paths: ['split'], icon: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 12V3M12 12l7.8 4.5M12 12l-7.8 4.5' },
 ];
 

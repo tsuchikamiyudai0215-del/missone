@@ -4,6 +4,7 @@ import { useUsers } from '../store/UsersContext.jsx';
 import { getPaymentRequest } from '../store/paymentRequests.js';
 import { playTransferCompleteSound } from '../store/transferCompleteSound.js';
 import { formatYen } from '../utils.js';
+import CheckMark from '../components/CheckMark.jsx';
 import './PayComplete.css';
 
 export default function Complete() {
@@ -58,37 +59,18 @@ export default function Complete() {
 
   return (
     <main className="complete-screen pay-complete-screen" aria-labelledby="complete-heading">
-      <div className="check-circle" aria-hidden="true">
-        <svg viewBox="0 0 80 80" width="84" height="84">
-          <circle
-            cx="40"
-            cy="40"
-            r="36"
-            fill="none"
-            stroke="#16a34a"
-            strokeWidth="5"
-          />
-          <path
-            className="check-path"
-            onAnimationStart={handleCheckStart}
-            d="M24 41l11 11 22-24"
-            fill="none"
-            stroke="#16a34a"
-            strokeWidth="6"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
+      <div className="check-circle">
+        <CheckMark color="#16a34a" onDrawStart={handleCheckStart} />
       </div>
 
       <h1 id="complete-heading" className="complete-text">
         支払いが完了しました
       </h1>
 
-      <p>{result.requester?.name} さんへ {formatYen(result.amount)}</p>
+      <p>{result.requester?.name}さんへ {formatYen(result.amount)}</p>
 
       <button className="btn-secondary" type="button" onClick={handleBackHome}>
-        トップ画面に戻る
+        ホームに戻る
       </button>
     </main>
   );

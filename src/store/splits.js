@@ -97,8 +97,8 @@ export function getSplitLink(splitId) {
 export function getSplitShareText(split) {
   return [
     `${split.organizer.name}さんから割り勘のお願いです。`,
-    `${split.name}:1人${formatYen(split.amountPerPerson)}(合計${formatYen(split.totalAmount)}・${split.peopleCount}人)`,
-    `お支払い期限:${deadlineFormatter.format(new Date(split.expiresAt))}`,
+    `${split.name}：1人${formatYen(split.amountPerPerson)}（合計${formatYen(split.totalAmount)}・${split.peopleCount}人）`,
+    `お支払い期限：${deadlineFormatter.format(new Date(split.expiresAt))}`,
     '',
     getSplitLink(split.splitId),
   ].join('\n');

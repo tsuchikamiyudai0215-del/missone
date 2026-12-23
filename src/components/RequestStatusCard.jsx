@@ -1,4 +1,4 @@
-// ステップ9・10: 請求情報と支払済みアカウント・有効期限(72時間)を表示するカード部品
+// ステップ9・10: 請求情報と支払い済みアカウント・有効期限(72時間)を表示するカード部品
 //
 // 使い方:
 //   一覧表示: <RequestStatusCard request={request} onSelect={handleSelect} />
@@ -97,7 +97,7 @@ export default function RequestStatusCard({
       (expiresAt !== null && Date.now() >= Date.parse(expiresAt)));
 
   const statusLabel = isPaid
-    ? '支払済み'
+    ? '支払い済み'
     : isReissued
       ? '再発行済み'
       : isExpired
@@ -202,16 +202,16 @@ export default function RequestStatusCard({
       )}
 
       <div className="request-status-card-dates">
-        <p className="request-status-card-date">請求日時: {formatDateTime(request.createdAt)}</p>
+        <p className="request-status-card-date">請求日時：{formatDateTime(request.createdAt)}</p>
         {expiresAt && (
           <p className="request-status-card-date">
-            有効期限: {formatDateTime(expiresAt)}（72時間）
+            有効期限：{formatDateTime(expiresAt)}（72時間）
           </p>
         )}
       </div>
 
       <div className="request-status-card-payer-area">
-        <span className="request-status-card-payer-label">支払済みアカウント</span>
+        <span className="request-status-card-payer-label">支払い済みアカウント</span>
         {isPaid && payer ? (
           <div className="request-status-card-payer">
             <UserIcon user={payer} size="sm" />
@@ -221,7 +221,7 @@ export default function RequestStatusCard({
               </span>
               {showDetail && request.paidAt && (
                 <span className="request-status-card-paid-at">
-                  支払日時: {formatDateTime(request.paidAt)}
+                  支払い日時：{formatDateTime(request.paidAt)}
                 </span>
               )}
             </div>
@@ -289,11 +289,11 @@ export default function RequestStatusCard({
                 className="request-status-card-copy-button"
                 onClick={handleCopyLink}
               >
-                {copyState === 'copied' ? 'メッセージとリンクをコピーしました！' : '請求リンクをコピー'}
+                {copyState === 'copied' ? 'メッセージとリンクをコピーしました' : 'リンクをコピー'}
               </button>
               {copyState === 'error' && (
                 <p role="alert" className="request-status-card-copy-error">
-                  コピーできませんでした。テキストを選択してコピーしてください。
+                  コピーできませんでした。上のリンクを選択してコピーしてください。
                 </p>
               )}
             </>

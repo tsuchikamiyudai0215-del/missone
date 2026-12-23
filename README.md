@@ -173,7 +173,7 @@ npm run db:demo
 | `POST /api/login` | `accountNumber`, `password` を確かめて `{ token }` を返す。下の依頼には `Authorization: Bearer token` を付ける |
 | `POST /api/logout` | 合鍵を使えなくする |
 | `GET /api/users` | ユーザの一覧を返す。残高などは自分の分だけ |
-| `GET /api/friends` | 自分が登録しているフレンドの一覧を `{ friends }` で返す |
+| `GET /api/friends` | 自分が登録している友達の一覧を `{ friends }` で返す |
 | `POST /api/transfers` | 送金する。`requestId`(受付番号), `fromAccountNumber`, `toAccountNumber`, `amount`, `message`(任意)を送る。成功すると、送金後のユーザの一覧を返す |
 | `POST /api/payment-requests` | `amount`, `message`, `requesterAccountNumber` から請求を作り、`{ paymentRequest }` を返す |
 | `GET /api/payment-requests/:paymentRequestId` | 請求IDから `{ paymentRequest }` を返す |
@@ -188,21 +188,21 @@ npm run db:demo
 | `GET /api/request-notices?requesterAccountNumber=番号` | 請求した人がまだ見ていない通知を `{ notices }` で返す |
 | `POST /api/request-notices/:paymentRequestId/seen` | `requesterAccountNumber` と `kind`(`reminder` / `expired`)を受け取り、通知を見たことにする |
 
-請求の結合テストは、窓を2つ開いて別々の人でログインし、片方で作った請求リンクをもう片方の窓で開いて支払う。最初の窓の請求状況で、支払済みになったことを確認する。ローカルの開発用DBを使うため、別PCには共有リンクだけではデータが届かない。
+請求の結合テストは、窓を2つ開いて別々の人でログインし、片方で作った請求リンクをもう片方の窓で開いて支払う。最初の窓の請求状況で、支払い済みになったことを確認する。ローカルの開発用DBを使うため、別PCには共有リンクだけではデータが届かない。
 
 ### データベース
 
 | 表 | 主キー | その他の項目 |
 |---|---|---|
 | ユーザー `users` | 口座番号 | 名前・フリガナ・残高・銀行コード・支店名・支店番号・預金方式・アイコン |
-| フレンド `friends` | 自分と友達の口座番号の組 | 1行が「自分 → 友達」の登録1つ。片方だけの登録もできる |
+| 友達 `friends` | 自分と友達の口座番号の組 | 1行が「自分 → 友達」の登録1つ。片方だけの登録もできる |
 | 取引情報 `transfers` | 送金 ID | 受付番号・金額・日時・送金元・送金先・メッセージ |
 | 銀行 `banks` | 銀行コード | 銀行名 |
 | 請求情報 `paymentRequests` | 請求 ID | 請求金額・メッセージ・請求者の口座番号・請求作成日時・支払者の口座番号・対応する送金取引 ID・支払い日時・再発行先請求 ID |
 | 割り勘 `splits` | 割り勘 ID | 名前・合計金額・人数・1人分の金額・作った人の口座番号・作成日時 |
 | 割り勘の支払い `splitPayments` | 割り勘 ID と払った人の口座番号の組 | 対応する送金取引 ID・支払い日時。1行が埋まった枠1つ |
 
-人・フレンド・残高・銀行を変えるときは `server/seed.js` を直す。**名前や番号は、必ず架空のものにする。**
+人・友達・残高・銀行を変えるときは `server/seed.js` を直す。**名前や番号は、必ず架空のものにする。**
 
 ## フォルダの構成
 

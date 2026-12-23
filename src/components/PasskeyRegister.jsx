@@ -4,6 +4,7 @@
 // 顔・指紋が使えないパソコンでは、何も出さない。
 import { useEffect, useState } from 'react';
 import { canUsePasskey, isPasskeyRegistered, registerPasskey } from '../store/passkeys.js';
+import CheckMark from './CheckMark.jsx';
 import './PasskeyRegister.css';
 
 export default function PasskeyRegister() {
@@ -33,7 +34,7 @@ export default function PasskeyRegister() {
   }
 
   if (status === 'hidden') return null;
-  if (status === 'done') return <p className="passkey-register-done">✓ 顔・指紋でログインできます</p>;
+  if (status === 'done') return <p className="passkey-register-done"><CheckMark size={18} animated={false} />顔・指紋でログインできます</p>;
   return (
     <div className="passkey-register">
       <button type="button" disabled={status === 'working'} onClick={handleClick}>

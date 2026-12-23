@@ -18,8 +18,11 @@
 }
 
 .passkey-register-done {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   margin: var(--space) 0 0;
   color: var(--color-sub-text);
   font-size: var(--font-m);
-  text-align: center;
 }

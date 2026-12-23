@@ -10,7 +10,7 @@ export default function SplitCreateForm({
   return (
     <form className="split-create-form" onSubmit={onSubmit}>
       <section className="split-create-form-field">
-        <label htmlFor="split-name">名前</label>
+        <label htmlFor="split-name">割り勘の名前</label>
         <input id="split-name" type="text" maxLength={30} autoComplete="off" placeholder="例：忘年会"
           value={name} disabled={submitting} onChange={event => onNameChange(event.target.value)} />
       </section>
@@ -36,7 +36,7 @@ export default function SplitCreateForm({
       )}
       {(inputError || error) && <p className="split-create-form-error" role="alert">{inputError || error}</p>}
       <button className="split-create-form-submit" type="submit" disabled={disabled}>
-        {submitting ? '作成中…' : '割り勘リンクを作成'}
+        {submitting ? '作成しています…' : '割り勘リンクを作成'}
       </button>
     </form>
   );

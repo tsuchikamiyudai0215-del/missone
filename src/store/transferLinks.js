@@ -74,8 +74,8 @@ const deadlineFormatter = new Intl.DateTimeFormat('ja-JP', {
 export function getTransferShareText(link) {
   return [
     `${link.senderName}さんから${formatYen(link.amount)}の送金が届いています。`,
-    ...(link.message ? [`メッセージ:${link.message}`] : []),
-    `受け取り期限:${deadlineFormatter.format(new Date(link.expiresAt))}`,
+    ...(link.message ? [`メッセージ：${link.message}`] : []),
+    `受け取り期限：${deadlineFormatter.format(new Date(link.expiresAt))}`,
     '',
     getTransferReceiveUrl(link.transferLinkId),
   ].join('\n');

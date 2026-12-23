@@ -1,0 +1,15 @@
+.check-mark {
+  flex-shrink: 0;
+}
+
+.check-mark-path {
+  stroke-dasharray: 60;
+  stroke-dashoffset: 60;
+  animation: check-mark-draw 0.5s ease forwards;
+}
+
+@keyframes check-mark-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
