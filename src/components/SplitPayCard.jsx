@@ -1,10 +1,19 @@
 // 割り勘のリンクを開いた人の支払い画面。見た目は請求の支払い画面(Pay.css)と同じにする
+import { useState } from 'react';
 import { deadlineFormatter } from '../store/paymentRequests.js';
 import { formatYen } from '../utils.js';
 import UserIcon from './UserIcon.jsx';
 import '../screens/Pay.css';
 
 export default function SplitPayCard({ split, user, error, balanceError, submitting, onPay }) {
+  const [confirmOpen, setConfirmOpen] = useState(false);
+
+  // 「はい」を押したときだけ、実際に支払う
+  function handleConfirm() {
+    setConfirmOpen(false);
+    onPay();
+  }
+
   return (
     <section className="pay-card">
       <div className="pay-top">
@@ -31,10 +40,27 @@ export default function SplitPayCard({ split, user, error, balanceError, submitt
         <div className="pay-meta-row"><dt>有効期限</dt><dd>{deadlineFormatter.format(new Date(split.expiresAt))}</dd></div>
       </dl>
       {(error || balanceError) && <div className="pay-alert" role="alert">{error || balanceError}</div>}
-      <button className="pay-btn" type="button" disabled={submitting || Boolean(balanceError)} onClick={onPay}>
+      <button className="pay-btn" type="button" disabled={submitting || Boolean(balanceError)} onClick={() => setConfirmOpen(true)}>
         {submitting && <span className="pay-spinner" aria-hidden="true" />}
         {submitting ? '支払い中…' : `${formatYen(split.amountPerPerson)} を支払う`}
       </button>
+
+      {/* 支払い確認ポップアップ(請求の支払い画面と同じ見た目) */}
+      {confirmOpen && (
+        <div className="pay-confirm-overlay" role="presentation" onClick={() => setConfirmOpen(false)}>
+          <div className="pay-confirm-dialog" role="alertdialog" aria-modal="true"
+            aria-labelledby="split-confirm-title" aria-describedby="split-confirm-description"
+            onClick={event => event.stopPropagation()}>
+            <h2 id="split-confirm-title">支払い確認</h2>
+            <p id="split-confirm-description">本当に支払いますか？</p>
+            <p className="pay-confirm-amount">{formatYen(split.amountPerPerson)}</p>
+            <div className="pay-confirm-buttons">
+              <button type="button" className="pay-confirm-no" onClick={() => setConfirmOpen(false)}>いいえ</button>
+              <button type="button" className="pay-confirm-yes" disabled={submitting || Boolean(balanceError)} onClick={handleConfirm}>はい</button>
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 }
