@@ -1,0 +1,126 @@
+.transaction-history-card {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-bg);
+  overflow: hidden;
+}
+
+/* 期限切れ・取消済みのリンクは背景をグレーにして有効な履歴と区別する */
+.transaction-history-card-inactive {
+  background: var(--color-bg-card);
+}
+
+.transaction-history-card-button {
+  width: 100%;
+  padding: 12px 14px;
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.transaction-history-card-button:hover,
+.transaction-history-card-button:active {
+  background: color-mix(in srgb, var(--color-text) 4%, transparent);
+}
+
+.transaction-history-card-button:focus-visible {
+  outline: 2px solid var(--color-main);
+  outline-offset: -2px;
+}
+
+.transaction-history-card-type {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 50px;
+  padding: 4px 6px;
+  border-radius: 6px;
+  background: var(--color-bg-card);
+  color: var(--color-text);
+  font-size: var(--font-s);
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.transaction-history-card-inactive .transaction-history-card-type {
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  color: var(--color-sub-text);
+}
+
+.transaction-history-card-amount {
+  flex-shrink: 0;
+  font-size: var(--font-l);
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--color-text);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.transaction-history-card-inactive .transaction-history-card-amount {
+  color: var(--color-sub-text);
+}
+
+/* 中央の隙間: 割り勘の必須タイトルだけを表示し、それ以外は余白として金額を左側に揃える */
+.transaction-history-card-title {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--font-m);
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--color-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.transaction-history-card-inactive .transaction-history-card-title {
+  color: var(--color-sub-text);
+}
+
+.transaction-history-card-side {
+  flex-shrink: 0;
+  display: grid;
+  justify-items: end;
+  gap: 3px;
+}
+
+.transaction-history-card-status {
+  font-size: var(--font-s);
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.transaction-history-card-status-active {
+  color: var(--color-warning);
+}
+
+.transaction-history-card-status-completed {
+  color: var(--color-text);
+}
+
+.transaction-history-card-status-expired {
+  color: var(--color-error);
+}
+
+.transaction-history-card-status-cancelled {
+  color: var(--color-sub-text);
+}
+
+.transaction-history-card-date {
+  font-size: var(--font-s);
+  line-height: 1.3;
+  color: var(--color-sub-text);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
