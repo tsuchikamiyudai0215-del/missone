@@ -142,11 +142,16 @@ function formatPaymentRequestRow(row) {
   if (!row) return null;
   const payer = row.payerAccountNumber
     ? {
-        accountNumber: row.payerAccountNumber,
-        name: row.payerName ?? '',
-        icon: row.payerIcon ?? '',
-      }
+      accountNumber: row.payerAccountNumber,
+      name: row.payerName ?? '',
+      icon: row.payerIcon ?? '',
+    }
     : null;
+  const deadline = getDeadline(row);
+  const isPaid = Boolean(row.paidAt || row.transferId !== null || row.payerAccountNumber !== null);
+  const reissuedAs = row.reissuedAs ?? null;
+  const isReissued = !isPaid && Boolean(reissuedAs);
+  const status = isPaid ? 'paid' : isReissued ? 'reissued' : deadline.isExpired ? 'expired' : 'unpaid';
   return {
     paymentRequestId: row.paymentRequestId,
     amount: row.amount,
@@ -162,8 +167,11 @@ function formatPaymentRequestRow(row) {
     transferId: row.transferId,
     paidAt: row.paidAt,
     payer,
-    reissuedAs: row.reissuedAs,
-    ...getDeadline(row),
+    reissuedAs,
+    reissuedToId: reissuedAs,
+    isReissued,
+    status,
+    ...deadline,
   };
 }
 
@@ -191,18 +199,18 @@ const SELECT_PAYMENT_REQUESTS = `
 export function getPaymentRequests(requesterAccountNumber) {
   const rows = requesterAccountNumber
     ? db
-        .prepare(
-          `${SELECT_PAYMENT_REQUESTS}
+      .prepare(
+        `${SELECT_PAYMENT_REQUESTS}
            WHERE pr.requesterAccountNumber = ?
            ORDER BY pr.createdAt DESC, pr.rowid DESC`,
-        )
-        .all(requesterAccountNumber)
+      )
+      .all(requesterAccountNumber)
     : db
-        .prepare(
-          `${SELECT_PAYMENT_REQUESTS}
+      .prepare(
+        `${SELECT_PAYMENT_REQUESTS}
            ORDER BY pr.createdAt DESC, pr.rowid DESC`,
-        )
-        .all();
+      )
+      .all();
   return rows.map(formatPaymentRequestRow);
 }
 
@@ -256,7 +264,7 @@ export function transfer({ requestId, fromAccountNumber, toAccountNumber, amount
 }
 
 // 請求IDは送金の受付番号(requestId)とは別物。
-export class PaymentRequestError extends Error {}
+export class PaymentRequestError extends Error { }
 
 /** 請求を作る。残高や送金履歴は更新しない。 */
 export function createPaymentRequest({ amount, message = '', requesterAccountNumber }) {
@@ -339,7 +347,7 @@ export function markNoticeSeen({ paymentRequestId, requesterAccountNumber, kind 
 /** 1件の請求に対する支払い。残高・取引・請求状態を同時に更新する。 */
 export function payPaymentRequest({ paymentRequestId, payerAccountNumber }) {
   if (typeof paymentRequestId !== 'string' || !paymentRequestId || paymentRequestId.length > 100 ||
-      typeof payerAccountNumber !== 'string' || !payerAccountNumber) {
+    typeof payerAccountNumber !== 'string' || !payerAccountNumber) {
     throw new PaymentRequestError('支払い情報が正しくありません。');
   }
   return transaction(() => {

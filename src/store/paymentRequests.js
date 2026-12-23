@@ -4,6 +4,7 @@ import { formatYen } from '../utils.js';
 // POST /api/payment-requests: { amount, message, requesterAccountNumber } -> { paymentRequest }
 // GET /api/payment-requests/:paymentRequestId -> { paymentRequest }
 // POST /api/payment-requests/:paymentRequestId/pay: { payerAccountNumber } -> { paymentRequest }
+// POST /api/payment-requests/:paymentRequestId/reissue: { requesterAccountNumber } -> { paymentRequest }
 
 function readRequest(payload) {
   const request = payload?.paymentRequest ?? payload?.request;

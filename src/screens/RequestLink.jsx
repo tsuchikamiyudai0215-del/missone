@@ -1,6 +1,6 @@
 // 発行した請求リンクの画面(ステップ7) URL: /request/:requestId
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useLocation, useParams } from 'react-router';
 import { useUsers } from '../store/UsersContext.jsx';
 import { getPaymentRequest, getPaymentLink } from '../store/paymentRequests.js';
 import RequestLinkCard from '../components/RequestLinkCard.jsx';
@@ -13,9 +13,16 @@ export default function RequestLink() {
 
 function RequestLinkScreen({ requestId }) {
   const { getUserById } = useUsers();
+  const location = useLocation();
   const [request, setRequest] = useState(null);
   const [error, setError] = useState('');
   const [retry, setRetry] = useState(0);
+  const reissued = Boolean(location.state?.reissued);
+  const initialCopyStatus = reissued
+    ? location.state?.copied
+      ? '同じ内容で再発行し、リンクをコピーしました。'
+      : '同じ内容で再発行しました。下のボタンからリンクをコピーしてください。'
+    : '';
 
   useEffect(() => {
     const controller = new AbortController();
@@ -32,7 +39,8 @@ function RequestLinkScreen({ requestId }) {
     <main className="screen request-link">
       <h1>請求リンク</h1>
       {request ? <RequestLinkCard request={request} requesterName={requester?.name || '確認できません'}
-        link={getPaymentLink(request.paymentRequestId)} /> :
+        link={getPaymentLink(request.paymentRequestId)} reissued={reissued}
+        initialCopyStatus={initialCopyStatus} /> :
         <section className="request-link-loading">
           <p role={error ? 'alert' : 'status'}>{error || '請求情報を取得しています…'}</p>
           {error && <button type="button" className="request-link-back" onClick={() => {

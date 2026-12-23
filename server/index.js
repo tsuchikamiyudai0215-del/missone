@@ -6,7 +6,8 @@
 //   GET  /api/payment-requests                   … 請求の一覧を返す(?requesterAccountNumber= で絞り込み可)
 //   GET  /api/payment-requests/:paymentRequestId … 請求 1 件の詳細を返す
 //   POST /api/payment-requests                   … 請求を作る
-//   POST /api/payment-requests/:paymentRequestId/pay … 請求を支払う
+//   POST /api/payment-requests/:paymentRequestId/pay     … 請求を支払う
+//   POST /api/payment-requests/:paymentRequestId/reissue … 期限切れ請求を1回だけ再発行する
 //
 //   POST /api/requests          … 請求を作る { amount, message, requesterAccountNumber }
 //   GET  /api/requests/:paymentRequestId … 請求を取得する
@@ -115,7 +116,7 @@ app.post('/api/payment-requests/:paymentRequestId/reissue', (req, res) => {
       paymentRequestId: req.params.paymentRequestId,
       requesterAccountNumber: req.body?.requesterAccountNumber,
     });
-    res.status(201).json({ paymentRequest });
+    res.status(201).set('Cache-Control', 'no-store').json({ paymentRequest });
   } catch (error) {
     sendPaymentRequestError(res, error);
   }
