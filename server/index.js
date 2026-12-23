@@ -27,7 +27,7 @@ import express from 'express';
 import { login, logout, requireLogin } from './auth.js';
 import { passkeyLoginRouter, passkeyRouter } from './passkeys.js';
 import { transferLinksRouter } from './transferLinks.js';
-import { findRecipientByAccount, getBanks, getFriends, getUsers, transfer, TransferError, createPaymentRequest, getPaymentRequest, getPaymentRequests, getPreviousRequests, payPaymentRequest, PaymentRequestError, reissuePaymentRequest, getRequestNotices, markNoticeSeen } from './db.js';
+import { findRecipientByAccount, getBanks, getFriends, getTransactionHistory, getUsers, transfer, TransferError, createPaymentRequest, getPaymentRequest, getPaymentRequests, getPreviousRequests, payPaymentRequest, PaymentRequestError, reissuePaymentRequest, getRequestNotices, markNoticeSeen } from './db.js';
 
 const PORT = 3000; // 変えるときは vite.config.js の proxy も直す
 
@@ -89,6 +89,10 @@ app.get('/api/recipients/search', (req, res) => {
     return res.status(400).json({ error: '自分の口座には送金できません。' });
   }
   res.set('Cache-Control', 'no-store').json({ recipient });
+});
+
+app.get('/api/history', (req, res) => {
+  res.set('Cache-Control', 'no-store').json({ items: getTransactionHistory(req.accountNumber) });
 });
 
 app.get('/api/payment-requests', (req, res) => {

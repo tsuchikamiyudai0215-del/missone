@@ -99,6 +99,7 @@ function transaction(work) {
 export function resetData() {
   transaction(() => {
     db.exec(`
+      DROP TABLE IF EXISTS splitBills;
       DROP TABLE IF EXISTS transferLinks;
       DROP TABLE IF EXISTS friends;
       DROP TABLE IF EXISTS requestPayments;
@@ -663,6 +664,300 @@ export function payPaymentRequest({ paymentRequestId, payerAccountNumber }) {
       WHERE paymentRequestId = ?`).run(payer.accountNumber, transferId, paidAt, paymentRequestId);
     return getPaymentRequest(paymentRequestId);
   });
+}
+
+const SELECT_SETTLED_TRANSFERS = `
+  SELECT
+    t.transferId,
+    t.requestId,
+    t.amount,
+    t.createdAt,
+    t.fromAccountNumber,
+    t.toAccountNumber,
+    t.message,
+    fromUser.name AS fromName,
+    fromUser.icon AS fromIcon,
+    fromUser.branchName AS fromBranchName,
+    fromBank.name AS fromBankName,
+    toUser.name AS toName,
+    toUser.icon AS toIcon,
+    toUser.branchName AS toBranchName,
+    toBank.name AS toBankName,
+    pr.paymentRequestId,
+    pr.requesterAccountNumber,
+    pr.createdAt AS requestCreatedAt,
+    pr.paidAt AS requestPaidAt,
+    tl.transferLinkId,
+    tl.fromAccountNumber AS linkSenderAccountNumber,
+    tl.createdAt AS linkCreatedAt,
+    tl.expiresAt AS linkExpiresAt
+  FROM transfers t
+  JOIN users fromUser ON fromUser.accountNumber = t.fromAccountNumber
+  LEFT JOIN banks fromBank ON fromBank.bankCode = fromUser.bankCode
+  JOIN users toUser ON toUser.accountNumber = t.toAccountNumber
+  LEFT JOIN banks toBank ON toBank.bankCode = toUser.bankCode
+  LEFT JOIN paymentRequests pr ON pr.transferId = t.transferId
+  LEFT JOIN transferLinks tl ON tl.transferId = t.transferId
+  WHERE t.fromAccountNumber = ? OR t.toAccountNumber = ?
+`;
+
+/**
+ * ログインしている人の取引履歴(送金・受取・URL送金・請求)を重複なく新しい順に返す。
+ * 将来の割り勘機能も同じ項目形(category: 'split', title: '忘年会' など)で追加できる。
+ */
+export function getTransactionHistory(accountNumber) {
+  const now = new Date().toISOString();
+  const items = [];
+
+  // 1. お金が動いた確定取引(通常送金・受取・支払済み請求・受取済みURL送金)
+  const settledRows = db.prepare(SELECT_SETTLED_TRANSFERS).all(accountNumber, accountNumber);
+  for (const row of settledRows) {
+    const isOutgoing = row.fromAccountNumber === accountNumber;
+    const counterparty = isOutgoing
+      ? {
+        accountNumber: row.toAccountNumber,
+        name: row.toName ?? '',
+        icon: row.toIcon ?? '',
+        bankName: row.toBankName ?? null,
+        branchName: row.toBranchName ?? null,
+      }
+      : {
+        accountNumber: row.fromAccountNumber,
+        name: row.fromName ?? '',
+        icon: row.fromIcon ?? '',
+        bankName: row.fromBankName ?? null,
+        branchName: row.fromBranchName ?? null,
+      };
+
+    if (isOutgoing) {
+      const isLinkSender = Boolean(row.transferLinkId && row.linkSenderAccountNumber === accountNumber);
+      const source = row.transferLinkId
+        ? 'transfer_link'
+        : row.paymentRequestId
+          ? 'payment_request'
+          : 'direct_transfer';
+      items.push({
+        id: `transfer:${row.transferId}`,
+        category: 'transfer',
+        source,
+        direction: 'out',
+        amount: row.amount,
+        title: '',
+        message: row.message ?? '',
+        status: 'completed',
+        statusLabel: '送金完了',
+        statusTone: 'completed',
+        isSettled: true,
+        isInProgress: false,
+        timestamp: row.createdAt,
+        createdAt: isLinkSender && row.linkCreatedAt ? row.linkCreatedAt : row.createdAt,
+        expiresAt: isLinkSender ? (row.linkExpiresAt ?? null) : null,
+        cancelledAt: null,
+        reissueCount: 0,
+        counterparty,
+        paymentRequestId: row.paymentRequestId ?? null,
+        transferLinkId: row.transferLinkId ?? null,
+        transferId: row.transferId,
+        isRequester: false,
+        isLinkSender,
+      });
+    } else {
+      const isOwnRequest = Boolean(row.paymentRequestId && row.requesterAccountNumber === accountNumber);
+      if (isOwnRequest) {
+        items.push({
+          id: `request:${row.paymentRequestId}`,
+          category: 'request',
+          source: 'payment_request',
+          direction: 'in',
+          amount: row.amount,
+          title: '',
+          message: row.message ?? '',
+          status: 'paid',
+          statusLabel: '支払済み',
+          statusTone: 'completed',
+          isSettled: true,
+          isInProgress: false,
+          timestamp: row.requestPaidAt || row.createdAt,
+          createdAt: row.requestCreatedAt || row.createdAt,
+          expiresAt: null,
+          cancelledAt: null,
+          reissueCount: getPreviousRequests(row.paymentRequestId).length,
+          counterparty,
+          paymentRequestId: row.paymentRequestId,
+          transferLinkId: null,
+          transferId: row.transferId,
+          isRequester: true,
+          isLinkSender: false,
+        });
+      } else {
+        const source = row.transferLinkId ? 'transfer_link' : 'direct_transfer';
+        items.push({
+          id: `transfer:${row.transferId}`,
+          category: 'receive',
+          source,
+          direction: 'in',
+          amount: row.amount,
+          title: '',
+          message: row.message ?? '',
+          status: 'completed',
+          statusLabel: '受取完了',
+          statusTone: 'completed',
+          isSettled: true,
+          isInProgress: false,
+          timestamp: row.createdAt,
+          createdAt: row.createdAt,
+          expiresAt: null,
+          cancelledAt: null,
+          reissueCount: 0,
+          counterparty,
+          paymentRequestId: row.paymentRequestId ?? null,
+          transferLinkId: row.transferLinkId ?? null,
+          transferId: row.transferId,
+          isRequester: false,
+          isLinkSender: false,
+        });
+      }
+    }
+  }
+
+  // 2. 自分が作成した未完了・期限切れの請求(再発行済みの旧リンクと支払済みは除外)
+  const openRequests = db
+    .prepare(
+      `SELECT paymentRequestId, amount, message, requesterAccountNumber, createdAt, paidAt
+       FROM paymentRequests
+       WHERE requesterAccountNumber = ?
+         AND transferId IS NULL
+         AND paidAt IS NULL
+         AND reissuedAs IS NULL`,
+    )
+    .all(accountNumber);
+
+  for (const row of openRequests) {
+    const deadline = getDeadline(row);
+    const status = deadline.isExpired ? 'expired' : deadline.isReminderDue ? 'reminder' : 'pending';
+    const statusLabel = deadline.isExpired ? '期限切れ' : deadline.isReminderDue ? '未入金' : '未払い';
+    const statusTone = deadline.isExpired ? 'inactive' : 'active';
+    items.push({
+      id: `request:${row.paymentRequestId}`,
+      category: 'request',
+      source: 'payment_request',
+      direction: 'none',
+      amount: row.amount,
+      title: '',
+      message: row.message ?? '',
+      status,
+      statusLabel,
+      statusTone,
+      isSettled: false,
+      isInProgress: !deadline.isExpired,
+      timestamp: row.createdAt,
+      createdAt: row.createdAt,
+      expiresAt: deadline.expiresAt,
+      cancelledAt: null,
+      reissueCount: getPreviousRequests(row.paymentRequestId).length,
+      counterparty: null,
+      paymentRequestId: row.paymentRequestId,
+      transferLinkId: null,
+      transferId: null,
+      isRequester: true,
+      isLinkSender: false,
+    });
+  }
+
+  // 3. 自分が作成した未受取・取消済み・期限切れのURL送金リンク(受取済みは1で統合済み)
+  const openTransferLinks = db
+    .prepare(
+      `SELECT transferLinkId, amount, message, createdAt, expiresAt, cancelledAt
+       FROM transferLinks
+       WHERE fromAccountNumber = ?
+         AND transferId IS NULL`,
+    )
+    .all(accountNumber);
+
+  for (const row of openTransferLinks) {
+    const isCancelled = Boolean(row.cancelledAt);
+    const isExpired = !isCancelled && row.expiresAt <= now;
+    const status = isCancelled ? 'cancelled' : isExpired ? 'expired' : 'pending';
+    const statusLabel = isCancelled ? '取消済み' : isExpired ? '期限切れ' : '受け取り待ち';
+    const statusTone = status === 'pending' ? 'active' : 'inactive';
+    items.push({
+      id: `transfer-link:${row.transferLinkId}`,
+      category: 'transfer',
+      source: 'transfer_link',
+      direction: 'none',
+      amount: row.amount,
+      title: '',
+      message: row.message ?? '',
+      status,
+      statusLabel,
+      statusTone,
+      isSettled: false,
+      isInProgress: status === 'pending',
+      timestamp: row.createdAt,
+      createdAt: row.createdAt,
+      expiresAt: row.expiresAt,
+      cancelledAt: row.cancelledAt ?? null,
+      reissueCount: 0,
+      counterparty: null,
+      paymentRequestId: null,
+      transferLinkId: row.transferLinkId,
+      transferId: null,
+      isRequester: false,
+      isLinkSender: true,
+    });
+  }
+
+  // 4. 割り勘テーブル(splitBills)が存在する場合は統合して返す
+  const hasSplitBills = db
+    .prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'splitBills'")
+    .get();
+  if (hasSplitBills) {
+    const splitRows = db
+      .prepare(
+        `SELECT splitBillId, title, amount, message, status, statusLabel, paidCount, totalCount, createdAt, settledAt
+         FROM splitBills
+         WHERE requesterAccountNumber = ?`,
+      )
+      .all(accountNumber);
+
+    for (const row of splitRows) {
+      const isCompleted = row.status === 'completed';
+      const isExpired = row.status === 'expired' || row.status === 'cancelled';
+      const statusTone = isCompleted ? 'completed' : isExpired ? 'inactive' : 'active';
+      const progressText =
+        !isCompleted && !isExpired && row.totalCount > 0
+          ? `集金中(${row.paidCount}/${row.totalCount})`
+          : '';
+      items.push({
+        id: `split:${row.splitBillId}`,
+        category: 'split',
+        source: 'split_bill',
+        direction: isCompleted ? 'in' : 'none',
+        amount: row.amount,
+        title: row.title ?? '',
+        message: row.message ?? '',
+        status: row.status,
+        statusLabel: row.statusLabel || progressText || (isCompleted ? '集金完了' : isExpired ? '期限切れ' : '集金中'),
+        statusTone,
+        isSettled: isCompleted,
+        isInProgress: !isCompleted && !isExpired,
+        timestamp: row.settledAt || row.createdAt,
+        createdAt: row.createdAt,
+        expiresAt: null,
+        cancelledAt: null,
+        reissueCount: 0,
+        counterparty: null,
+        paymentRequestId: null,
+        transferLinkId: null,
+        transferId: null,
+        isRequester: false,
+        isLinkSender: false,
+      });
+    }
+  }
+
+  items.sort((a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp));
+  return items;
 }
 
 const version = db.prepare('PRAGMA user_version').get().user_version;

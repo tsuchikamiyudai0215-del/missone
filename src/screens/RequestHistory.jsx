@@ -1,58 +1,104 @@
-// 請求の履歴画面(ステップ9) URL: /request-history
+// 取引履歴画面(送金・受取・URL送金・請求の統合履歴) URL: /request-history
 
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
-import { apiFetch } from '../store/session.js';
+import { getTransactionHistory } from '../store/history.js';
 import { getRequestNotices } from '../store/paymentRequests.js';
 import { useUsers } from '../store/UsersContext.jsx';
-import RequestStatusCard from '../components/RequestStatusCard.jsx';
+import HistoryTabs from '../components/HistoryTabs.jsx';
+import TransactionHistoryCard from '../components/TransactionHistoryCard.jsx';
+import TransactionDetailDialog from '../components/TransactionDetailDialog.jsx';
 import './RequestHistory.css';
+
+function getEmptyMessage(noticeFilter, activeTab) {
+  if (noticeFilter) return '対象の請求はありません。';
+  if (activeTab === 'progress') return '進行中の請求や送金リンクはありません。';
+  if (activeTab === 'settled') return '入出金の履歴はまだありません。';
+  return 'まだ取引履歴はありません。';
+}
 
 export default function RequestHistory() {
   const { currentUser } = useUsers();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const filter = ['reminder', 'expired'].includes(searchParams.get('notice')) ? searchParams.get('notice') : null;
-  const [requests, setRequests] = useState([]);
+  const noticeFilter = ['reminder', 'expired'].includes(searchParams.get('notice'))
+    ? searchParams.get('notice')
+    : null;
+  const [activeTab, setActiveTab] = useState('all');
+  const [items, setItems] = useState([]);
+  const [selectedItem, setSelectedItem] = useState(null);
   const [status, setStatus] = useState('loading');
   const [retry, setRetry] = useState(0);
 
   const accountNumber = currentUser?.accountNumber;
 
   useEffect(() => {
-    if (!accountNumber) return;
+    if (!accountNumber) return undefined;
+    const controller = new AbortController();
     let active = true;
     setStatus('loading');
 
-    const history = apiFetch(`/api/payment-requests?requesterAccountNumber=${encodeURIComponent(accountNumber)}`, {
-      cache: 'no-store',
-    })
-      .then((response) => {
-        if (!response.ok) throw new Error('請求情報を取得できませんでした。');
-        return response.json();
-      });
-    const noticeIds = filter
-      ? getRequestNotices(accountNumber, { includeSeen: true }).then(notices => new Set(notices.filter(n => n.kind === filter).map(n => n.paymentRequestId)))
+    const historyPromise = getTransactionHistory(controller.signal);
+    const noticesPromise = noticeFilter
+      ? getRequestNotices(accountNumber, { includeSeen: true }).then(
+        (notices) =>
+          new Set(
+            notices
+              .filter((notice) => notice.kind === noticeFilter)
+              .map((notice) => notice.paymentRequestId),
+          ),
+      )
       : Promise.resolve(null);
-    Promise.all([history, noticeIds])
-      .then(([payload, ids]) => {
+
+    Promise.all([historyPromise, noticesPromise])
+      .then(([rows, noticeIds]) => {
         if (!active) return;
-        const rows = Array.isArray(payload?.paymentRequests) ? payload.paymentRequests : [];
-        setRequests(ids ? rows.filter(row => ids.has(row.paymentRequestId) && !row.isReissued && row.status !== 'paid' &&
-          (filter === 'expired' ? row.isExpired : row.isReminderDue)) : rows);
+        if (noticeIds) {
+          setItems(
+            rows.filter(
+              (item) =>
+                item.isRequester &&
+                item.paymentRequestId &&
+                noticeIds.has(item.paymentRequestId) &&
+                item.status !== 'paid' &&
+                (noticeFilter === 'expired'
+                  ? item.status === 'expired'
+                  : item.status === 'reminder'),
+            ),
+          );
+        } else {
+          setItems(rows);
+        }
         setStatus('ready');
       })
-      .catch(() => {
-        if (active) setStatus('error');
+      .catch((error) => {
+        if (active && error?.name !== 'AbortError') setStatus('error');
       });
 
     return () => {
       active = false;
+      controller.abort();
     };
-  }, [accountNumber, retry, filter]);
+  }, [accountNumber, retry, noticeFilter]);
 
-  const handleSelect = (request) => {
-    navigate(`/request-status/${encodeURIComponent(request.paymentRequestId)}`);
+  const visibleItems = noticeFilter
+    ? items
+    : activeTab === 'progress'
+      ? items.filter((item) => item.isInProgress)
+      : activeTab === 'settled'
+        ? items.filter((item) => item.isSettled)
+        : items;
+
+  const handleSelect = (item) => {
+    if (item.isRequester && item.paymentRequestId) {
+      navigate(`/request-status/${encodeURIComponent(item.paymentRequestId)}`);
+      return;
+    }
+    if (item.isLinkSender && item.transferLinkId) {
+      navigate(`/transfer-link/${encodeURIComponent(item.transferLinkId)}`);
+      return;
+    }
+    setSelectedItem(item);
   };
 
   return (
@@ -61,15 +107,27 @@ export default function RequestHistory() {
         <Link className="request-history-back" to="/">
           ‹ ホーム
         </Link>
-        <h1>{filter === 'reminder' ? '未入金の請求' : filter === 'expired' ? '期限切れの請求' : '請求状況'}</h1>
-        {filter && <Link className="request-history-back" to="/request-history">すべての請求履歴を表示</Link>}
+        <h1>
+          {noticeFilter === 'reminder'
+            ? '未入金の請求'
+            : noticeFilter === 'expired'
+              ? '期限切れの請求'
+              : '取引履歴'}
+        </h1>
+        {noticeFilter && (
+          <Link className="request-history-back" to="/request-history">
+            すべての取引履歴を表示
+          </Link>
+        )}
       </header>
 
-      {status === 'loading' && <p role="status">請求状況を読み込んでいます…</p>}
+      {!noticeFilter && <HistoryTabs activeTab={activeTab} onChange={setActiveTab} />}
+
+      {status === 'loading' && <p role="status">取引履歴を読み込んでいます…</p>}
 
       {status === 'error' && (
         <div className="request-history-error">
-          <p role="alert">請求状況を取得できませんでした。</p>
+          <p role="alert">取引履歴を取得できませんでした。</p>
           <button
             type="button"
             className="request-history-retry"
@@ -80,18 +138,25 @@ export default function RequestHistory() {
         </div>
       )}
 
-      {status === 'ready' && requests.length === 0 && (
-        <p className="request-history-empty">{filter ? '対象の請求はありません。' : 'まだ発行した請求はありません。'}</p>
+      {status === 'ready' && visibleItems.length === 0 && (
+        <p className="request-history-empty">{getEmptyMessage(noticeFilter, activeTab)}</p>
       )}
 
-      {status === 'ready' && requests.length > 0 && (
+      {status === 'ready' && visibleItems.length > 0 && (
         <ul className="request-history-list">
-          {requests.map((request) => (
-            <li key={request.paymentRequestId}>
-              <RequestStatusCard request={request} onSelect={handleSelect} />
+          {visibleItems.map((item) => (
+            <li key={item.id}>
+              <TransactionHistoryCard item={item} onSelect={handleSelect} />
             </li>
           ))}
         </ul>
+      )}
+
+      {selectedItem && (
+        <TransactionDetailDialog
+          item={selectedItem}
+          onClose={() => setSelectedItem(null)}
+        />
       )}
     </main>
   );
