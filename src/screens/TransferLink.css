@@ -168,3 +168,111 @@
   font-size: var(--font-m);
   overflow-wrap: anywhere;
 }
+
+
+/* 送金リンク取り消しポップアップ背景 */
+.transfer-cancel-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+
+  display: flex;
+  justify-content: center;
+  align-items: center;
+
+  padding: 20px;
+  background: rgba(0, 0, 0, 0.55);
+}
+
+/* 確認ウィンドウ */
+.transfer-cancel-dialog {
+  width: 100%;
+  max-width: 340px;
+  box-sizing: border-box;
+
+  padding: 28px 24px;
+
+  background: var(--color-bg, #ffffff);
+  color: var(--color-text, #222222);
+
+  border-radius: 16px;
+  box-shadow: 0 10px 35px rgba(0, 0, 0, 0.25);
+
+  text-align: center;
+
+  animation: transferCancelAppear 0.2s ease-out;
+}
+
+.transfer-cancel-dialog h2 {
+  margin: 0 0 16px;
+  font-size: 20px;
+}
+
+.transfer-cancel-dialog p {
+  margin: 0 0 16px;
+}
+
+/* 注意書き */
+.transfer-cancel-warning {
+  padding: 12px;
+  border-radius: 8px;
+  background: #fef2f2;
+  color: #991b1b;
+  font-size: 0.85rem;
+  line-height: 1.6;
+}
+
+/* ボタン */
+.transfer-cancel-buttons {
+  display: flex;
+  gap: 12px;
+  margin-top: 24px;
+}
+
+.transfer-cancel-buttons button {
+  flex: 1;
+  min-height: 46px;
+  padding: 10px;
+
+  border-radius: 8px;
+  font: inherit;
+  font-weight: 600;
+
+  cursor: pointer;
+}
+
+/* いいえ */
+.transfer-cancel-no {
+  background: #ffffff;
+  color: var(--color-main, #2563eb);
+  border: 1px solid var(--color-main, #2563eb);
+}
+
+/* はい */
+.transfer-cancel-yes {
+  background: #dc2626;
+  color: #ffffff;
+  border: 1px solid #dc2626;
+}
+
+.transfer-cancel-buttons button:hover:not(:disabled) {
+  opacity: 0.85;
+}
+
+.transfer-cancel-buttons button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* 表示アニメーション */
+@keyframes transferCancelAppear {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
