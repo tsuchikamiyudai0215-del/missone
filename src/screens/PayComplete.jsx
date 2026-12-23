@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router';
+import { useEffect, useRef, useState } from 'react';
+import { useLocation, useNavigate, useNavigationType, useParams } from 'react-router';
 import { useUsers } from '../store/UsersContext.jsx';
 import { getPaymentRequest } from '../store/paymentRequests.js';
+import { playTransferCompleteSound } from '../store/transferCompleteSound.js';
 import { formatYen } from '../utils.js';
 import './PayComplete.css';
 
@@ -11,6 +12,21 @@ export default function Complete() {
   const { currentUser } = useUsers();
   const [result, setResult] = useState(null);
   const [error, setError] = useState('');
+  const { state } = useLocation();
+  const navigationType = useNavigationType();
+  // 支払った直後だけ鳴らす(再読み込みや、URLを直接開いたときは鳴らさない)
+  const shouldPlaySound = navigationType === 'REPLACE' && state?.playCompletionSound === true;
+  const soundController = useRef(null);
+
+  // 画面を離れたら、まだ鳴っていない音は鳴らさない
+  useEffect(() => () => soundController.current?.abort(), []);
+
+  // 送金完了(Complete.jsx)と同じく、チェックマークを描き始めた瞬間に鳴らす
+  const handleCheckStart = () => {
+    if (!shouldPlaySound) return;
+    soundController.current = new AbortController();
+    playTransferCompleteSound(soundController.current.signal).catch(() => {});
+  };
 
   useEffect(() => {
     const controller = new AbortController();
@@ -54,6 +70,7 @@ export default function Complete() {
           />
           <path
             className="check-path"
+            onAnimationStart={handleCheckStart}
             d="M24 41l11 11 22-24"
             fill="none"
             stroke="#16a34a"

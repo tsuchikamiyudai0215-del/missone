@@ -3,7 +3,7 @@ const soundUrl = `${import.meta.env.BASE_URL}sounds/transfer-complete.mp3`;
 let audioContext;
 let soundBuffer;
 
-// ブラウザーが再生を許可できるよう、送金ボタンを押したときに準備する。
+// ブラウザーが再生を許可できるよう、送金や支払いの「はい」を押したときに準備する。
 export function prepareTransferCompleteSound() {
   if (!window.AudioContext) return;
   try {
