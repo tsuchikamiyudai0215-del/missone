@@ -1,0 +1,77 @@
+/* src/screens/PayExpired.css */
+.screen.pay-expired {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: #f5f7fa;
+  color: #1f2937;
+  box-sizing: border-box;
+}
+
+.pay-expired__card {
+  width: 100%;
+  max-width: 420px;
+  padding: 32px 24px;
+  border-radius: 16px;
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.06);
+  text-align: center;
+}
+
+.pay-expired__badge {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: #b91c1c;
+  background: #fee2e2;
+  margin-bottom: 12px;
+}
+
+.pay-expired__title {
+  margin: 0 0 12px;
+  font-size: 20px;
+  line-height: 1.4;
+  font-weight: 700;
+}
+
+.pay-expired__message {
+  margin: 0 0 12px;
+  font-size: 14px;
+  line-height: 1.7;
+  color: #4b5563;
+}
+
+.pay-expired__meta {
+  margin: 0 0 24px;
+  font-size: 12px;
+  color: #6b7280;
+}
+
+.pay-expired__button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  padding: 12px 16px;
+  border-radius: 10px;
+  background: #111827;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  box-sizing: border-box;
+  transition: background-color 0.15s ease, transform 0.15s ease;
+}
+
+.pay-expired__button:hover {
+  background: #374151;
+}
+
+.pay-expired__button:active {
+  transform: translateY(1px);
+}
