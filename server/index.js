@@ -6,6 +6,9 @@
 //   ここから下は、ログインしていないと使えない(401)
 //
 //   GET  /api/users                              … ユーザの一覧を返す(残高などは自分の分だけ)
+//   GET  /api/friends                            … 自分が登録しているフレンドの一覧を返す
+//   GET  /api/banks                              … 銀行の一覧を返す
+//   GET  /api/recipients/search                  … 銀行コードと口座番号(7桁)から送金先を検索する
 //   POST /api/transfers                          … 送金する。{ requestId, fromAccountNumber, toAccountNumber, amount, message } を受け取り、
 //                                                  送金後のユーザの一覧を返す
 //   GET  /api/payment-requests                   … 請求の一覧を返す(自分が作った分だけ)
@@ -13,6 +16,13 @@
 //   POST /api/payment-requests                   … 請求を作る
 //   POST /api/payment-requests/:paymentRequestId/pay     … 請求を支払う
 //   POST /api/payment-requests/:paymentRequestId/reissue … 期限切れ請求を1回だけ再発行する
+//
+//   GET  /api/splits              … 自分が作った割り勘の一覧を返す
+//   POST /api/splits              … 割り勘を作る { name, totalAmount, peopleCount }
+//   GET  /api/splits/:splitId     … 割り勘 1 件を返す(誰が払ったかは、作った人にだけ返す)
+//   POST /api/splits/:splitId/pay … 割り勘の1人分を払う
+//
+//   POST /api/tap               … かざして送金(くわしくは server/tap.js)
 //
 //   POST /api/requests          … 請求を作る { amount, message, requesterAccountNumber }
 //   GET  /api/requests/:paymentRequestId … 請求を取得する
@@ -23,7 +33,9 @@
 import express from 'express';
 import { login, logout, requireLogin } from './auth.js';
 import { passkeyLoginRouter, passkeyRouter } from './passkeys.js';
-import { getUsers, transfer, TransferError, createPaymentRequest, getPaymentRequest, getPaymentRequests, getPreviousRequests, payPaymentRequest, PaymentRequestError, reissuePaymentRequest, getRequestNotices, markNoticeSeen } from './db.js';
+import { transferLinksRouter } from './transferLinks.js';
+import { tapRouter } from './tap.js';
+import { findRecipientByAccount, getBanks, getFriends, getUsers, transfer, TransferError, createPaymentRequest, getPaymentRequest, getPaymentRequests, getPreviousRequests, payPaymentRequest, PaymentRequestError, reissuePaymentRequest, getRequestNotices, markNoticeSeen, createSplit, getSplit, getSplits, paySplit, SplitError, getTransactionHistory } from './db.js';
 
 const PORT = 3000; // 変えるときは vite.config.js の proxy も直す
 
@@ -53,6 +65,8 @@ app.use('/api/passkeys', passkeyLoginRouter);
 
 app.use('/api', requireLogin);
 app.use('/api/passkeys', passkeyRouter);
+app.use('/api/transfer-links', transferLinksRouter);
+app.use('/api/tap', tapRouter);
 
 /** 自分は全部の項目、他の人は名前・アイコン・口座番号だけを返す */
 function sendUsers(req, res, status = 200) {
@@ -61,6 +75,34 @@ function sendUsers(req, res, status = 200) {
 }
 
 app.get('/api/users', (req, res) => sendUsers(req, res));
+
+app.get('/api/friends', (req, res) => {
+  res.set('Cache-Control', 'no-store').json({ friends: getFriends(req.accountNumber) });
+});
+
+app.get('/api/banks', (req, res) => {
+  res.set('Cache-Control', 'no-store').json({ banks: getBanks() });
+});
+
+app.get('/api/recipients/search', (req, res) => {
+  const bankCode = typeof req.query.bankCode === 'string' ? req.query.bankCode.trim() : '';
+  const accountNumber = typeof req.query.accountNumber === 'string' ? req.query.accountNumber.trim() : '';
+  if (!bankCode) {
+    return res.status(400).json({ error: '銀行を選択してください。' });
+  }
+  if (!/^\d{7}$/.test(accountNumber)) {
+    return res.status(400).json({ error: '口座番号は7桁の数字で入力してください。' });
+  }
+  const recipient = findRecipientByAccount({ bankCode, accountNumber });
+  if (recipient && recipient.accountNumber === req.accountNumber) {
+    return res.status(400).json({ error: '自分の口座には送金できません。' });
+  }
+  res.set('Cache-Control', 'no-store').json({ recipient });
+});
+
+app.get('/api/history', (req, res) => {
+  res.set('Cache-Control', 'no-store').json({ items: getTransactionHistory(req.accountNumber) });
+});
 
 app.get('/api/payment-requests', (req, res) => {
   res.set('Cache-Control', 'no-store').json({ paymentRequests: getPaymentRequests(req.accountNumber) });
@@ -173,6 +215,41 @@ app.post('/api/request-notices/:paymentRequestId/seen', (req, res) => {
     res.json({ ok: true });
   } catch (error) {
     sendPaymentRequestError(res, error);
+  }
+});
+
+// 割り勘
+const sendSplit = (res, split, status = 200) => res.status(status).set('Cache-Control', 'no-store').json({ split });
+
+function sendSplitError(res, error) {
+  if (!(error instanceof SplitError)) throw error;
+  res.status(error.status).json({ error: error.message });
+}
+
+app.get('/api/splits', (req, res) => {
+  res.set('Cache-Control', 'no-store').json({ splits: getSplits(req.accountNumber) });
+});
+
+app.post('/api/splits', (req, res) => {
+  const { name, totalAmount, peopleCount } = req.body ?? {};
+  try {
+    sendSplit(res, createSplit({ name, totalAmount, peopleCount, organizerAccountNumber: req.accountNumber }), 201);
+  } catch (error) {
+    sendSplitError(res, error);
+  }
+});
+
+app.get('/api/splits/:splitId', (req, res) => {
+  const split = getSplit(req.params.splitId, req.accountNumber);
+  if (!split) return res.status(404).json({ error: '割り勘が見つかりません。' });
+  sendSplit(res, split);
+});
+
+app.post('/api/splits/:splitId/pay', (req, res) => {
+  try {
+    sendSplit(res, paySplit({ splitId: req.params.splitId, payerAccountNumber: req.accountNumber }));
+  } catch (error) {
+    sendSplitError(res, error);
   }
 });
 

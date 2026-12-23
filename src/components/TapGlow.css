@@ -1,0 +1,37 @@
+.tap-glow {
+  position: fixed;
+  z-index: 10001;
+  opacity: var(--tap-closeness, 0);
+  pointer-events: none;
+  transition: opacity .2s linear;
+}
+
+.tap-glow-left,
+.tap-glow-right {
+  top: 0;
+  bottom: 0;
+  width: 90px;
+}
+
+.tap-glow-top,
+.tap-glow-bottom {
+  left: 0;
+  right: 0;
+  height: 90px;
+}
+
+.tap-glow-left { left: 0; background: linear-gradient(to right, var(--color-main), transparent); }
+.tap-glow-right { right: 0; background: linear-gradient(to left, var(--color-main), transparent); }
+.tap-glow-top { top: 0; background: linear-gradient(to bottom, var(--color-main), transparent); }
+.tap-glow-bottom { bottom: 0; background: linear-gradient(to top, var(--color-main), transparent); }
+
+.tap-glow-connected { animation: tap-glow-connect .7s ease-out; }
+
+@keyframes tap-glow-connect {
+  from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-main) 45%, transparent); }
+  to { box-shadow: 0 0 0 100vmax transparent; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tap-glow-connected { animation: none; }
+}

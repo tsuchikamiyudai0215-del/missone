@@ -1,0 +1,33 @@
+/* URLで送金ボタン。クラス名は部品名(transfer-link-button)で始め、共通変数のみ使う */
+
+.transfer-link-button {
+  width: 100%;
+  min-height: 52px;
+  padding: 12px var(--space-l);
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--color-main);
+  color: var(--color-bg);
+  font: inherit;
+  font-size: var(--font-l);
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-s);
+  cursor: pointer;
+}
+
+.transfer-link-button:hover,
+.transfer-link-button:active {
+  background: var(--color-main-dark);
+}
+
+.transfer-link-button:focus-visible {
+  outline: 2px solid var(--color-main-dark);
+  outline-offset: 3px;
+}
+
+.transfer-link-button-icon {
+  flex-shrink: 0;
+}

@@ -8,15 +8,39 @@
 
 | 画面 | URL | 内容 |
 |---|---|---|
-| ホーム | `/` | アイコン・名前・支店名・口座番号・残高を表示する |
+| ホーム | `/` | アイコン・名前・支店名・口座番号・利用可能残高(受け取り待ちの送金リンクの分を引いた金額)を表示する |
 | 送金宛先一覧 | `/recipients` | 自分以外のユーザを表示し、送金相手を選ぶ |
-| 送金 | `/transfer/u2` など | 上限額を確認し、金額とメッセージ(任意・100文字まで)を入力して送金する |
+| 送金 | `/transfer/u2` など | 利用可能残高を確認し、金額とメッセージ(任意・100文字まで)を入力して送金する |
 | 送金完了 | `/complete` | 送金が終わったことを表示する |
 | 請求作成 | `/request` | 金額・メッセージを登録する |
 | 請求リンク | `/request/:requestId` | 登録した請求の共有リンクを表示・コピーする |
 | 支払い | `/pay/:requestId` | 請求IDから内容を取得し、支払う |
 | 支払い完了 | `/pay/:requestId/complete` | DBの支払い結果を確認する |
 | 請求履歴・支払い状況 | `/request-history`、`/request-status/:requestId` | 自分の請求一覧・詳細を表示する |
+| 割り勘作成 | `/split` | 名前・合計金額・人数から1人分を計算し、リンクを1つ作る |
+| 割り勘リンク | `/split/:splitId` | 作った人にはリンクを、他の人には1人分の支払い画面を表示する |
+| 割り勘の状況 | `/split/:splitId/status` | 誰が払ったかと、あと何人かを表示する(作った人だけ) |
+| かざして送金 | `/tap` | 「送金する」の中で選ぶ。金額を決めて、相手の窓に近づけて送る |
+
+### 金額の上限
+
+- 送金・URLで送金・かざして送金・請求は、1回1,000,000円まで。割り勘は合計で1,000,000円まで(`src/utils.js` の `MAX_AMOUNT`)
+
+### かざして送金のルール
+
+- 送る人は「送金する」→「かざして送る」で金額を決め、相手の窓に横から近づける
+- 受け取る人は、ログインしてアプリを開いているだけでよい(どの画面でもよいが、隠れている窓では受け取れない)
+- お金が動くのは、相手が「受け取る」を押したときだけ。「受け取らない」は閉じるだけで、何も起きない
+- タブではなく**別々のウィンドウ**で、別の人としてログインして使う
+- 本物の NFC ではなく、同じパソコンの窓の位置で近さを見るデモ。スマホ2台のときは「相手の画面に知らせる」を使う
+
+### 割り勘のルール
+
+- 1つのリンクに「人数 − 1」人分の枠がある(作った人の分は除く)。全員が払うと、自動で締め切る
+- 1人分は端数を切り捨て、余りは作った人が持つ
+- 同じ人は1回だけ払える。作った人は払えない
+- 72時間を過ぎると、残りの枠は払えなくなる
+- 誰が払うかは決めないので、まだ払っていない人の名前は分からない(「あと1人」と表示する)
 
 ### 送金のルール
 
@@ -90,6 +114,14 @@ npm run dev
 npm run db:reset
 ```
 
+### 送金の履歴と請求を大量に増やす
+
+今のデータを消さずに、送金履歴・請求のダミーデータを足すとき(最初に戻すのは `npm run db:reset`):
+
+```
+npm run db:demo
+```
+
 ## 技術
 
 | 役割 | 技術 |
@@ -141,12 +173,18 @@ npm run db:reset
 | `POST /api/login` | `accountNumber`, `password` を確かめて `{ token }` を返す。下の依頼には `Authorization: Bearer token` を付ける |
 | `POST /api/logout` | 合鍵を使えなくする |
 | `GET /api/users` | ユーザの一覧を返す。残高などは自分の分だけ |
+| `GET /api/friends` | 自分が登録しているフレンドの一覧を `{ friends }` で返す |
 | `POST /api/transfers` | 送金する。`requestId`(受付番号), `fromAccountNumber`, `toAccountNumber`, `amount`, `message`(任意)を送る。成功すると、送金後のユーザの一覧を返す |
 | `POST /api/payment-requests` | `amount`, `message`, `requesterAccountNumber` から請求を作り、`{ paymentRequest }` を返す |
 | `GET /api/payment-requests/:paymentRequestId` | 請求IDから `{ paymentRequest }` を返す |
 | `GET /api/payment-requests` | 自分が作った請求の一覧を `{ paymentRequests }` で返す。再発行済みの古い請求は含めず、`reissueCount` に回数を付ける。古い請求は、詳細の `previousRequests` で見られる |
 | `POST /api/payment-requests/:paymentRequestId/pay` | `payerAccountNumber` を受け取り、DB上の金額と残高で検証する。残高・取引・請求状態を一括更新し `{ paymentRequest }` を返す。同一支払者の再送は更新せず既存の結果を返す。72時間を過ぎた請求は 410 で断る |
 | `POST /api/payment-requests/:paymentRequestId/reissue` | `requesterAccountNumber` を受け取り、期限切れの請求を作り直して新しい `{ paymentRequest }` を返す |
+| `POST /api/tap` ほか | かざして送金。窓の位置を伝えて相手とつながる(DB には残さない。くわしくは `server/tap.js`) |
+| `GET /api/splits` | 自分が作った割り勘の一覧を `{ splits }` で返す |
+| `POST /api/splits` | `name`, `totalAmount`, `peopleCount`(作る人を含む)から割り勘を作り、`{ split }` を返す |
+| `GET /api/splits/:splitId` | `{ split }` を返す。`status` は `open` / `full`(全員支払い済み) / `expired`。払った人の一覧 `payments` は作った人にだけ返す |
+| `POST /api/splits/:splitId/pay` | 1人分を払う。同じ人の再送は更新せず既存の結果を返す。満員は 409、期限切れは 410 で断る |
 | `GET /api/request-notices?requesterAccountNumber=番号` | 請求した人がまだ見ていない通知を `{ notices }` で返す |
 | `POST /api/request-notices/:paymentRequestId/seen` | `requesterAccountNumber` と `kind`(`reminder` / `expired`)を受け取り、通知を見たことにする |
 
@@ -157,11 +195,14 @@ npm run db:reset
 | 表 | 主キー | その他の項目 |
 |---|---|---|
 | ユーザー `users` | 口座番号 | 名前・フリガナ・残高・銀行コード・支店名・支店番号・預金方式・アイコン |
+| フレンド `friends` | 自分と友達の口座番号の組 | 1行が「自分 → 友達」の登録1つ。片方だけの登録もできる |
 | 取引情報 `transfers` | 送金 ID | 受付番号・金額・日時・送金元・送金先・メッセージ |
 | 銀行 `banks` | 銀行コード | 銀行名 |
 | 請求情報 `paymentRequests` | 請求 ID | 請求金額・メッセージ・請求者の口座番号・請求作成日時・支払者の口座番号・対応する送金取引 ID・支払い日時・再発行先請求 ID |
+| 割り勘 `splits` | 割り勘 ID | 名前・合計金額・人数・1人分の金額・作った人の口座番号・作成日時 |
+| 割り勘の支払い `splitPayments` | 割り勘 ID と払った人の口座番号の組 | 対応する送金取引 ID・支払い日時。1行が埋まった枠1つ |
 
-人・残高・銀行を変えるときは `server/seed.js` を直す。**名前や番号は、必ず架空のものにする。**
+人・フレンド・残高・銀行を変えるときは `server/seed.js` を直す。**名前や番号は、必ず架空のものにする。**
 
 ## フォルダの構成
 

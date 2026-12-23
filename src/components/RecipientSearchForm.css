@@ -1,0 +1,95 @@
+/* 送金先検索フォーム。クラス名は部品名(recipient-search-form)で始め、共通変数のみ使う */
+
+.recipient-search-form {
+  padding: var(--space);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-bg-card);
+}
+
+.recipient-search-form-title {
+  margin: 0 0 var(--space-s);
+  font-size: var(--font-m);
+  color: var(--color-text);
+}
+
+.recipient-search-form-body {
+  display: grid;
+  gap: var(--space-s);
+}
+
+.recipient-search-form-field {
+  display: grid;
+  gap: 4px;
+}
+
+.recipient-search-form-label {
+  font-size: var(--font-s);
+  font-weight: 600;
+  color: var(--color-sub-text);
+}
+
+.recipient-search-form-select,
+.recipient-search-form-input {
+  width: 100%;
+  min-height: 44px;
+  padding: var(--space-s) var(--space);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-m);
+}
+
+.recipient-search-form-select:focus,
+.recipient-search-form-input:focus {
+  outline: 2px solid var(--color-main);
+  outline-offset: 1px;
+}
+
+.recipient-search-form-input-row {
+  display: flex;
+  gap: var(--space-s);
+}
+
+.recipient-search-form-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.recipient-search-form-submit {
+  flex-shrink: 0;
+  min-width: 80px;
+  min-height: 44px;
+  padding: var(--space-s) var(--space);
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--color-main);
+  color: var(--color-bg);
+  font: inherit;
+  font-size: var(--font-m);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.recipient-search-form-submit:hover:not(:disabled),
+.recipient-search-form-submit:active:not(:disabled) {
+  background: var(--color-main-dark);
+}
+
+.recipient-search-form-submit:focus-visible {
+  outline: 2px solid var(--color-main-dark);
+  outline-offset: 2px;
+}
+
+.recipient-search-form-submit:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.recipient-search-form-error {
+  margin: 0;
+  color: var(--color-error);
+  font-size: var(--font-s);
+}
