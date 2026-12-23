@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useUsers } from '../store/UsersContext.jsx';
+import { prepareTransferCompleteSound } from '../store/transferCompleteSound.js';
 import { validateAmount } from '../utils.js';
 import RecipientHeader from '../components/RecipientHeader.jsx';
 import TransferLimit from '../components/TransferLimit.jsx';
@@ -96,6 +97,7 @@ function TransferForm({ recipient, balance }) {
     const trimmedMessage = message.trim(); // 追加
     inFlight.current = true;
     setSending(true);
+    prepareTransferCompleteSound();
     try {
       await transfer(recipient.accountNumber, result.amount, trimmedMessage); // 追加
       // APIが成功したときだけ送金完了画面へ移動する。
@@ -103,6 +105,7 @@ function TransferForm({ recipient, balance }) {
         to: recipient.id,
         toAccountNumber: recipient.accountNumber,
         amount: result.amount,
+        playCompletionSound: true,
         message: trimmedMessage, // 追加
       }, replace: true });
     } catch (error) {

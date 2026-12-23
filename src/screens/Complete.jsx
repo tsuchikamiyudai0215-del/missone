@@ -1,8 +1,29 @@
-import { useNavigate } from 'react-router';
+import { useEffect } from 'react';
+import { useLocation, useNavigate, useNavigationType } from 'react-router';
+import { playTransferCompleteSound } from '../store/transferCompleteSound.js';
 import './Complete.css';
 
 export default function Complete() {
   const navigate = useNavigate();
+  const { state } = useLocation();
+  const navigationType = useNavigationType();
+  const shouldPlaySound = navigationType === 'REPLACE' && state?.playCompletionSound === true;
+
+  useEffect(() => {
+    if (!shouldPlaySound) return;
+    const controller = new AbortController();
+    let timer;
+    const frame = requestAnimationFrame(() => {
+      timer = setTimeout(() => {
+        playTransferCompleteSound(controller.signal).catch(() => {});
+      }, 100);
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [shouldPlaySound]);
 
   const handleBackHome = () => {
     navigate('/');
