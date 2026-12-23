@@ -1,54 +1,26 @@
-// npm run db:demo で実行する。今のデータは消さずに、画面の確認用のダミーデータを大量に足す。
+// npm run db:demo で実行する。今のデータは消さずに、送金の履歴と請求を大量に足す。
 //
-// - 送金相手 46人、送金の履歴 300件、請求(支払済み・未払い・未入金・期限切れ・再発行)約120件
-// - フレンドのつながり(お互いに登録・片方だけの登録の両方)。ばらばらに見えるが、誰が実行しても同じ組み合わせになる
+// - 人とフレンドは seed.js のデータが DB に登録されるので、ここでは足さない
+// - 送金の履歴 300件、請求(支払済み・未払い・未入金・期限切れ・再発行)約120件。
+//   請求の状態は作った日時で決まるので、実行した時刻から逆算して日時を付ける
 // - 足した送金は「過去の履歴」なので、今の残高は変わらない
-// - 足した人はログインできない(送金相手と支払者として出るだけ)
-// - 元に戻すときは npm run db:reset(すべて最初のダミーデータに戻る)
-// ⚠️ リポジトリは公開されているので、本物の名前・口座番号・銀行コードは書かない。
+// - 元に戻すときは npm run db:reset
 import { randomUUID } from 'node:crypto';
 import { db } from './db.js';
-import { seedBanks, seedUsers } from './seed.js';
+import { seedPasswords, seedUsers } from './seed.js';
 
-const USER_COUNT = 46;
 const TRANSFER_COUNT = 300;
 const HOUR = 60 * 60 * 1000;
 
-const FAMILY = [
-  ['田中', 'タナカ'], ['伊藤', 'イトウ'], ['渡辺', 'ワタナベ'], ['中村', 'ナカムラ'], ['小林', 'コバヤシ'],
-  ['加藤', 'カトウ'], ['吉田', 'ヨシダ'], ['松本', 'マツモト'], ['井上', 'イノウエ'], ['木村', 'キムラ'],
-];
-const GIVEN = [
-  ['葵', 'アオイ'], ['蓮', 'レン'], ['結衣', 'ユイ'], ['大輔', 'ダイスケ'], ['さくら', 'サクラ'],
-  ['健太', 'ケンタ'], ['陽菜', 'ヒナ'],
-];
-const BRANCHES = [['本店', '001'], ['駅前支店', '002'], ['中央支店', '003']];
 const MESSAGES = ['ランチ代', 'カラオケ代', 'タクシー代', '飲み会代', '旅行の宿代', 'プレゼント代', 'チケット代', '立て替え分', ''];
+
+// ログインできる4人と、それ以外の46人(どちらも seed.js のデータ)
+const members = seedUsers.filter((user) => user.accountNumber in seedPasswords);
+const users = seedUsers.filter((user) => !(user.accountNumber in seedPasswords));
 
 const pick = (list, index) => list[index % list.length];
 const amountOf = (index) => (1 + ((index * 7) % 50)) * 100;
 
-const users = Array.from({ length: USER_COUNT }, (_, i) => {
-  const [family, familyKana] = pick(FAMILY, i);
-  const [given, givenKana] = pick(GIVEN, i);
-  const [branchName, branchCode] = pick(BRANCHES, i);
-  return {
-    accountNumber: String(5100001 + i),
-    name: `${family} ${given}`,
-    kana: `${familyKana} ${givenKana}`,
-    balance: (1 + ((i * 13) % 90)) * 1000,
-    bankCode: pick(seedBanks, i).bankCode,
-    branchName,
-    branchCode,
-    depositType: i % 6 === 5 ? '当座' : '普通',
-    icon: '',
-  };
-});
-
-const insertUser = db.prepare(`
-  INSERT INTO users (accountNumber, name, kana, balance, bankCode, branchName, branchCode, depositType, icon)
-  VALUES (:accountNumber, :name, :kana, :balance, :bankCode, :branchName, :branchCode, :depositType, :icon)
-`);
 const insertTransfer = db.prepare(`
   INSERT INTO transfers (requestId, amount, createdAt, fromAccountNumber, toAccountNumber, message)
   VALUES (?, ?, ?, ?, ?, ?)
@@ -58,38 +30,6 @@ const insertRequest = db.prepare(`
     (paymentRequestId, amount, message, requesterAccountNumber, createdAt, payerAccountNumber, transferId, paidAt, reissuedAs)
   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
 `);
-
-// ばらばらな数を順番に作る。FRIEND_SEED が同じなら、いつ・どのパソコンで実行しても同じ順番になる。
-// 違う組み合わせにしたいときは、この数字を変える(変えたら全員が db:reset → db:demo をやり直す)
-const FRIEND_SEED = 11;
-let randomState = FRIEND_SEED;
-
-/** min 以上 max 以下の整数を返す(計算の式は、数をばらばらにするための決まった形) */
-function random(min, max) {
-  randomState = (Math.imul(randomState, 1664525) + 1013904223) >>> 0;
-  return min + Math.floor((randomState / 2 ** 32) * (max - min + 1));
-}
-
-/**
- * 50人のつながりを作る。毎回同じ組み合わせになる。
- * 元の4人どうしのつながりは seed.js で決めているので、ここでは足さない。もう作ってあれば何もしない
- */
-function addFriends() {
-  const added = db.prepare('SELECT 1 FROM friends WHERE accountNumber = ? OR friendAccountNumber = ?');
-  if (users.some(({ accountNumber }) => added.get(accountNumber, accountNumber))) return;
-
-  const insert = db.prepare('INSERT OR IGNORE INTO friends (accountNumber, friendAccountNumber) VALUES (?, ?)');
-  const originals = new Set(seedUsers.map((user) => user.accountNumber));
-  const everyone = [...seedUsers, ...users].map((user) => user.accountNumber);
-  for (const me of everyone) {
-    const others = everyone.filter((other) => other !== me && !(originals.has(me) && originals.has(other)));
-    for (let count = random(3, 10); count > 0; count--) {
-      const [other] = others.splice(random(0, others.length - 1), 1); // 同じ人を2回選ばないように抜き取る
-      insert.run(me, other);
-      if (random(0, 1)) insert.run(other, me); // 半分くらいは、相手からも登録されている
-    }
-  }
-}
 
 const now = Date.now();
 const at = (hoursAgo) => new Date(now - hoursAgo * HOUR).toISOString();
@@ -105,27 +45,24 @@ function addRequest({ requester, amount, message, hoursAgo, payer = null, paidHo
   return id;
 }
 
-if (db.prepare('SELECT 1 FROM users WHERE accountNumber = ?').get(users[0].accountNumber)) {
-  addFriends(); // フレンドの表ができる前に足した人のために、フレンドだけ足す
-  console.log('46人はもう足してあるので、フレンドだけ確認しました。やり直すときは、先に npm run db:reset を実行してください');
+const [firstUser] = users;
+if (db.prepare('SELECT 1 FROM transfers WHERE fromAccountNumber = ? OR toAccountNumber = ?').get(firstUser.accountNumber, firstUser.accountNumber)) {
+  console.log('送金と請求はもう足してあります。やり直すときは、先に npm run db:reset を実行してください');
   process.exit(0);
 }
 
 db.exec('BEGIN IMMEDIATE');
 try {
-  for (const user of users) insertUser.run(user);
-  addFriends();
-
   // 送金の履歴(約60日分、古い順)。ログインできる4人が必ず送る側か受け取る側になる
   for (let i = 0; i < TRANSFER_COUNT; i++) {
-    const me = pick(seedUsers, i).accountNumber;
+    const me = pick(members, i).accountNumber;
     const other = pick(users, i * 5).accountNumber;
     const [from, to] = i % 3 === 0 ? [other, me] : [me, other];
     insertTransfer.run(randomUUID(), amountOf(i), at((TRANSFER_COUNT - i) * 5), from, to, pick(MESSAGES, i));
   }
 
   // 請求。ログインできる4人それぞれに、すべての状態を用意する
-  seedUsers.forEach(({ accountNumber: requester }, person) => {
+  members.forEach(({ accountNumber: requester }, person) => {
     let n = person * 31;
     const add = (options) => {
       n += 1;
