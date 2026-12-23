@@ -200,23 +200,32 @@ const SELECT_PAYMENT_REQUESTS = `
   LEFT JOIN users payer ON payer.accountNumber = pr.payerAccountNumber
 `;
 
-/** 請求の一覧を新しい順で返す(口座番号を指定するとその人の請求だけに絞る) */
+/**
+ * ある人が作った請求の一覧を、新しい順で返す。
+ * 再発行済みの古い請求は一覧に出さず、再発行した回数(reissueCount)だけを付ける。
+ */
 export function getPaymentRequests(requesterAccountNumber) {
-  const rows = requesterAccountNumber
-    ? db
-      .prepare(
-        `${SELECT_PAYMENT_REQUESTS}
-           WHERE pr.requesterAccountNumber = ?
-           ORDER BY pr.createdAt DESC, pr.rowid DESC`,
-      )
-      .all(requesterAccountNumber)
-    : db
-      .prepare(
-        `${SELECT_PAYMENT_REQUESTS}
-           ORDER BY pr.createdAt DESC, pr.rowid DESC`,
-      )
-      .all();
-  return rows.map(formatPaymentRequestRow);
+  return db
+    .prepare(
+      `${SELECT_PAYMENT_REQUESTS}
+       WHERE pr.requesterAccountNumber = ? AND pr.reissuedAs IS NULL
+       ORDER BY pr.createdAt DESC, pr.rowid DESC`,
+    )
+    .all(requesterAccountNumber)
+    .map((row) => ({
+      ...formatPaymentRequestRow(row),
+      reissueCount: getPreviousRequests(row.paymentRequestId).length,
+    }));
+}
+
+/** 再発行する前の古い請求を、新しい順にたどって返す(なければ空) */
+export function getPreviousRequests(paymentRequestId) {
+  const findPrevious = db.prepare(`${SELECT_PAYMENT_REQUESTS} WHERE pr.reissuedAs = ?`);
+  const previous = [];
+  for (let row = findPrevious.get(paymentRequestId); row; row = findPrevious.get(row.paymentRequestId)) {
+    previous.push(formatPaymentRequestRow(row));
+  }
+  return previous;
 }
 
 /** 請求 1 件の詳細を返す(なければ null) */

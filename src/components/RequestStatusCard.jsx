@@ -168,6 +168,7 @@ export default function RequestStatusCard({
                   : isExpired
                     ? '有効期限切れ'
                     : request.isReminderDue ? '入金未確認' : '支払い待ち'}
+              {request.reissueCount > 0 && ` ・再発行${request.reissueCount}回`}
             </span>
           </div>
 

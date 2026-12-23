@@ -23,7 +23,7 @@
 import express from 'express';
 import { login, logout, requireLogin } from './auth.js';
 import { passkeyLoginRouter, passkeyRouter } from './passkeys.js';
-import { getUsers, transfer, TransferError, createPaymentRequest, getPaymentRequest, getPaymentRequests, payPaymentRequest, PaymentRequestError, reissuePaymentRequest, getRequestNotices, markNoticeSeen } from './db.js';
+import { getUsers, transfer, TransferError, createPaymentRequest, getPaymentRequest, getPaymentRequests, getPreviousRequests, payPaymentRequest, PaymentRequestError, reissuePaymentRequest, getRequestNotices, markNoticeSeen } from './db.js';
 
 const PORT = 3000; // 変えるときは vite.config.js の proxy も直す
 
@@ -69,6 +69,10 @@ app.get('/api/payment-requests', (req, res) => {
 app.get('/api/payment-requests/:paymentRequestId', (req, res) => {
   const paymentRequest = getPaymentRequest(req.params.paymentRequestId);
   if (!paymentRequest) return res.status(404).json({ error: '請求が見つかりません' });
+  // 再発行する前の請求は、請求した本人にだけ見せる
+  if (paymentRequest.requesterAccountNumber === req.accountNumber) {
+    paymentRequest.previousRequests = getPreviousRequests(paymentRequest.paymentRequestId);
+  }
   res.set('Cache-Control', 'no-store').json({ paymentRequest });
 });
 

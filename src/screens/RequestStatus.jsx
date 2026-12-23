@@ -5,6 +5,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { apiFetch } from '../store/session.js';
 import { getShareText, reissuePaymentRequest } from '../store/paymentRequests.js';
 import RequestStatusCard, { copyText } from '../components/RequestStatusCard.jsx';
+import PreviousRequests from '../components/PreviousRequests.jsx';
 import './RequestStatus.css';
 
 export default function RequestStatus() {
@@ -128,6 +129,9 @@ export default function RequestStatus() {
           reissuing={reissuing}
           reissueError={reissueError}
         />
+      )}
+      {status === 'ready' && request && (
+        <PreviousRequests requests={request.previousRequests} />
       )}
     </main>
   );
