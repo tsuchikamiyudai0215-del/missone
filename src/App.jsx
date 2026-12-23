@@ -28,6 +28,7 @@
 //    <Route> を 1 行追加する。
 
 import { Routes, Route, Navigate } from 'react-router';
+import BottomTabs from './components/BottomTabs.jsx';
 import Home from './screens/Home.jsx';
 import Recipients from './screens/Recipients.jsx';
 import Transfer from './screens/Transfer.jsx';
@@ -74,6 +75,8 @@ export default function App() {
       {/* 知らない URL はホームに戻す */}
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+    {/* どの画面でも下に出るタブ */}
+    <BottomTabs />
     </>
   );
 }

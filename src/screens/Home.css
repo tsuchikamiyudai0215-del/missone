@@ -8,56 +8,6 @@
   margin-bottom: var(--space);
 }
 
-.home {
-  display: flex;
-  flex-direction: column;
-  min-height: 100vh;
-  min-height: 100dvh;
-}
-
-/* 主な操作はスマホでも4列のまま。各ボタンの遷移処理は変更しない。 */
-.home-actions {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-s);
-  margin-top: auto;
-  padding: var(--space) 0 var(--space-s);
-}
-
-.home-actions > button {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-s);
-  width: 100%;
-  min-width: 0;
-  min-height: 88px;
-  margin: 0;
-  padding: var(--space-s) 4px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
-  background: var(--color-bg);
-  color: var(--color-text);
-  font-size: var(--font-m);
-  font-weight: 600;
-  line-height: 1.35;
-  box-shadow: 0 2px 5px color-mix(in srgb, var(--color-text) 8%, transparent);
-}
-
-.home-actions > button svg {
-  width: 28px;
-  height: 28px;
-  flex-shrink: 0;
-  color: var(--color-main-dark);
-}
-
-.home-actions > button:hover,
-.home-actions > button:active {
-  background: color-mix(in srgb, var(--color-main) 5%, var(--color-bg));
-  border-color: var(--color-main);
-}
-
 .home-logout {
   display: block;
   margin: var(--space-l) auto 0;
