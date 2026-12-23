@@ -15,7 +15,7 @@ import RequestHistoryButton from '../components/RequestHistoryButton.jsx';
 import './Home.css';
 
 export default function Home() {
-  const { currentUser } = useUsers();
+  const { currentUser, logout } = useUsers();
 
   return (
     <main className="screen home">
@@ -32,6 +32,7 @@ export default function Home() {
       <RecipientNavigationButton />
       <RequestNavigationButton />
       <RequestHistoryButton />
+      <button type="button" className="home-logout" onClick={logout}>ログアウト</button>
     </main>
   );
 }

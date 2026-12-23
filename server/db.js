@@ -76,6 +76,9 @@ const saveBank = db.prepare(`
 `);
 for (const bank of seedBanks) saveBank.run(bank);
 
+// ログイン(auth.js)からも同じ DB を使えるようにする
+export { db };
+
 /** 途中で失敗したら全部なかったことにする(片方の残高だけ変わるのを防ぐ) */
 function transaction(work) {
   db.exec('BEGIN IMMEDIATE');
