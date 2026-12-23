@@ -1,9 +1,14 @@
 // サーバー(バック)の入り口
 //
-//   GET  /api/users                              … ユーザの一覧を返す
+//   GET  /api/login-users                        … ログイン画面で選ぶ人の一覧
+//   POST /api/login                              … ログインする { accountNumber, pin } → { token }。以後は Authorization: Bearer で token を送る
+//   POST /api/logout                             … ログアウトする
+//   ここから下は、ログインしていないと使えない(401)
+//
+//   GET  /api/users                              … ユーザの一覧を返す(残高などは自分の分だけ)
 //   POST /api/transfers                          … 送金する。{ requestId, fromAccountNumber, toAccountNumber, amount, message } を受け取り、
 //                                                  送金後のユーザの一覧を返す
-//   GET  /api/payment-requests                   … 請求の一覧を返す(?requesterAccountNumber= で絞り込み可)
+//   GET  /api/payment-requests                   … 請求の一覧を返す(自分が作った分だけ)
 //   GET  /api/payment-requests/:paymentRequestId … 請求 1 件の詳細を返す
 //   POST /api/payment-requests                   … 請求を作る
 //   POST /api/payment-requests/:paymentRequestId/pay     … 請求を支払う
@@ -12,10 +17,11 @@
 //   POST /api/requests          … 請求を作る { amount, message, requesterAccountNumber }
 //   GET  /api/requests/:paymentRequestId … 請求を取得する
 //
-// 注意: ログイン機能はまだないので、送金元・請求者の口座番号は画面から送られた値を使っている。
-//       ダミーデータで動かす開発用で、このまま一般公開してはいけない。
+// 送金元・請求者・支払者は、画面から送られた値ではなく、ログインしている人(req.accountNumber)にする。
+// 注意: ダミーデータで動かす開発用で、このまま一般公開してはいけない。
 
 import express from 'express';
+import { login, logout, requireLogin } from './auth.js';
 import { getUsers, transfer, TransferError, createPaymentRequest, getPaymentRequest, getPaymentRequests, payPaymentRequest, PaymentRequestError, reissuePaymentRequest, getRequestNotices, markNoticeSeen } from './db.js';
 
 const PORT = 3000; // 変えるときは vite.config.js の proxy も直す
@@ -23,16 +29,39 @@ const PORT = 3000; // 変えるときは vite.config.js の proxy も直す
 const app = express();
 app.use(express.json());
 
-app.get('/api/users', (req, res) => {
-  res.json({ users: getUsers() });
+const toPublicUser = ({ accountNumber, name, icon }) => ({ accountNumber, name, icon });
+
+app.get('/api/login-users', (req, res) => {
+  res.json({ users: getUsers().map(toPublicUser) });
 });
 
+app.post('/api/login', (req, res) => {
+  const { accountNumber, pin } = req.body ?? {};
+  if (typeof accountNumber !== 'string' || typeof pin !== 'string' || !/^\d{4}$/.test(pin)) {
+    return res.status(400).json({ error: '暗証番号は4桁の数字で入力してください。' });
+  }
+  const result = login(accountNumber, pin);
+  if (result.error) return res.status(result.status).json({ error: result.error });
+  res.set('Cache-Control', 'no-store').json({ token: result.token });
+});
+
+app.post('/api/logout', (req, res) => {
+  logout(req);
+  res.json({ ok: true });
+});
+
+app.use('/api', requireLogin);
+
+/** 自分は全部の項目、他の人は名前・アイコン・口座番号だけを返す */
+function sendUsers(req, res, status = 200) {
+  const users = getUsers().map((user) => (user.accountNumber === req.accountNumber ? user : toPublicUser(user)));
+  res.status(status).set('Cache-Control', 'no-store').json({ users, currentAccountNumber: req.accountNumber });
+}
+
+app.get('/api/users', (req, res) => sendUsers(req, res));
+
 app.get('/api/payment-requests', (req, res) => {
-  const requesterAccountNumber =
-    typeof req.query.requesterAccountNumber === 'string' && req.query.requesterAccountNumber !== ''
-      ? req.query.requesterAccountNumber
-      : undefined;
-  res.set('Cache-Control', 'no-store').json({ paymentRequests: getPaymentRequests(requesterAccountNumber) });
+  res.set('Cache-Control', 'no-store').json({ paymentRequests: getPaymentRequests(req.accountNumber) });
 });
 
 app.get('/api/payment-requests/:paymentRequestId', (req, res) => {
@@ -45,7 +74,7 @@ app.post('/api/payment-requests/:paymentRequestId/pay', (req, res) => {
   try {
     const paymentRequest = payPaymentRequest({
       paymentRequestId: req.params.paymentRequestId,
-      payerAccountNumber: req.body?.payerAccountNumber,
+      payerAccountNumber: req.accountNumber,
     });
     res.set('Cache-Control', 'no-store').json({ paymentRequest });
   } catch (error) {
@@ -55,12 +84,11 @@ app.post('/api/payment-requests/:paymentRequestId/pay', (req, res) => {
 });
 
 app.post('/api/transfers', (req, res) => {
-  const { requestId, fromAccountNumber, toAccountNumber, amount, message = '' } = req.body ?? {};
+  const { requestId, toAccountNumber, amount, message = '' } = req.body ?? {};
   if (
     typeof requestId !== 'string' ||
     requestId === '' ||
     requestId.length > 100 ||
-    typeof fromAccountNumber !== 'string' ||
     typeof toAccountNumber !== 'string' ||
     typeof amount !== 'number' ||
     typeof message !== 'string'
@@ -72,18 +100,18 @@ app.post('/api/transfers', (req, res) => {
     return res.status(400).json({ error: 'メッセージは100文字以内で入力してください' });
   }
   try {
-    transfer({ requestId, fromAccountNumber, toAccountNumber, amount, message: trimmedMessage });
+    transfer({ requestId, fromAccountNumber: req.accountNumber, toAccountNumber, amount, message: trimmedMessage });
   } catch (error) {
     if (error instanceof TransferError) return res.status(400).json({ error: error.message });
     throw error;
   }
-  res.status(201).json({ users: getUsers() });
+  sendUsers(req, res, 201);
 });
 
 function handleCreatePaymentRequest(req, res, responseKey) {
-  const { amount, message = '', requesterAccountNumber } = req.body ?? {};
+  const { amount, message = '' } = req.body ?? {};
   try {
-    const request = createPaymentRequest({ amount, message, requesterAccountNumber });
+    const request = createPaymentRequest({ amount, message, requesterAccountNumber: req.accountNumber });
     res.status(201).json({ [responseKey]: request });
   } catch (error) {
     if (error instanceof PaymentRequestError) return res.status(400).json({ error: error.message });
@@ -114,7 +142,7 @@ app.post('/api/payment-requests/:paymentRequestId/reissue', (req, res) => {
   try {
     const paymentRequest = reissuePaymentRequest({
       paymentRequestId: req.params.paymentRequestId,
-      requesterAccountNumber: req.body?.requesterAccountNumber,
+      requesterAccountNumber: req.accountNumber,
     });
     res.status(201).set('Cache-Control', 'no-store').json({ paymentRequest });
   } catch (error) {
@@ -124,7 +152,7 @@ app.post('/api/payment-requests/:paymentRequestId/reissue', (req, res) => {
 
 // 請求した人への通知(48時間たっても未払い・72時間で期限切れ)のうち、まだ見ていないもの
 app.get('/api/request-notices', (req, res) => {
-  res.set('Cache-Control', 'no-store').json({ notices: getRequestNotices(String(req.query.requesterAccountNumber ?? '')) });
+  res.set('Cache-Control', 'no-store').json({ notices: getRequestNotices(req.accountNumber) });
 });
 
 // 通知を見たことを記録する { requesterAccountNumber, kind }
@@ -132,7 +160,7 @@ app.post('/api/request-notices/:paymentRequestId/seen', (req, res) => {
   try {
     markNoticeSeen({
       paymentRequestId: req.params.paymentRequestId,
-      requesterAccountNumber: req.body?.requesterAccountNumber,
+      requesterAccountNumber: req.accountNumber,
       kind: req.body?.kind,
     });
     res.json({ ok: true });

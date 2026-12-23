@@ -7,3 +7,15 @@
   gap: var(--space);
   margin-bottom: var(--space);
 }
+
+.home-logout {
+  display: block;
+  margin: var(--space-l) auto 0;
+  padding: var(--space-s) var(--space);
+  border: 0;
+  background: none;
+  color: var(--color-sub-text);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
