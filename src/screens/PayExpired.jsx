@@ -60,8 +60,8 @@ export default function PayExpired() {
 
         <p className="pay-expired__message">
           {expired
-            ? `支払いの期限（発行から${EXPIRATION_SECONDS}秒）が過ぎました。請求した人に、新しいリンクを送ってもらってください。`
-            : `この請求リンクはまだ有効です。発行から${EXPIRATION_SECONDS}秒経過すると無効になります。`}
+            ? `このリンクは有効期限が切れています。`
+            : `リンクを再発行してください。`}
         </p>
 
         {expiredAtText && (
