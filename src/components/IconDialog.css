@@ -1,0 +1,29 @@
+.icon-dialog-preview {
+  display: grid;
+  justify-items: center;
+}
+
+.icon-dialog-options {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-s);
+}
+
+.icon-dialog-options button {
+  display: grid;
+  padding: 3px;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+}
+
+.icon-dialog-options button[aria-pressed='true'] {
+  border-color: var(--color-main);
+}
+
+.icon-dialog-options button:focus-visible {
+  outline: 2px solid var(--color-main-dark);
+  outline-offset: 2px;
+}

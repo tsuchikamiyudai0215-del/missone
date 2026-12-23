@@ -19,6 +19,7 @@
 //   /split              → 割り勘を作る
 //   /split/番号         → 割り勘のリンク(作った人にはリンクの表示、他の人には支払い画面)
 //   /split/番号/status  → 割り勘の支払い状況(作った人だけ)
+//   /settings           → 設定
 //
 // 画面を移動するときは、部品の中で useNavigate() を使う。
 //   const navigate = useNavigate();
@@ -47,6 +48,7 @@ import Split from './screens/Split.jsx';
 import SplitStatus from './screens/SplitStatus.jsx';
 import Tap from './screens/Tap.jsx';
 import TapReceiver from './screens/TapReceiver.jsx';
+import Settings from './screens/Settings.jsx';
 
 export default function App() {
   return (
@@ -72,6 +74,7 @@ export default function App() {
       <Route path="/split/:splitId" element={<Split />} />
       <Route path="/split/:splitId/status" element={<SplitStatus />} />
       <Route path="/request-status/:requestId" element={<RequestStatus />} />
+      <Route path="/settings" element={<Settings />} />
       {/* 知らない URL はホームに戻す */}
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

@@ -1,0 +1,83 @@
+/* 見た目は、支払いなどの確認ポップアップ(Pay.css の pay-confirm)に合わせる */
+.settings-dialog {
+  width: min(calc(100vw - 40px), 340px);
+  max-height: calc(100dvh - 40px);
+  margin: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 16px;
+  background: var(--color-bg);
+  color: var(--color-text);
+  box-shadow: 0 10px 35px rgba(0, 0, 0, 0.25);
+  animation: settings-dialog-appear 0.2s ease-out;
+}
+
+.settings-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.55);
+}
+
+.settings-dialog-body {
+  display: grid;
+  gap: var(--space);
+  padding: 28px 24px;
+  text-align: center;
+}
+
+.settings-dialog h2,
+.settings-dialog p {
+  margin: 0;
+}
+
+.settings-dialog h2 {
+  font-size: 20px;
+}
+
+.settings-dialog-note {
+  color: var(--color-sub-text);
+  font-size: var(--font-m);
+  line-height: 1.6;
+}
+
+.settings-dialog-error {
+  color: var(--color-error);
+  font-size: var(--font-m);
+}
+
+.settings-dialog-buttons {
+  display: flex;
+  gap: 12px;
+  margin-top: var(--space-s);
+}
+
+.settings-dialog-buttons button {
+  flex: 1;
+  min-height: 46px;
+  border: 1px solid var(--color-main);
+  border-radius: 8px;
+  background: var(--color-bg);
+  color: var(--color-main);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.settings-dialog-buttons .settings-dialog-main {
+  background: var(--color-main);
+  color: var(--color-bg);
+}
+
+.settings-dialog-buttons button:hover {
+  opacity: 0.85;
+}
+
+.settings-dialog-buttons button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+@keyframes settings-dialog-appear {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}
