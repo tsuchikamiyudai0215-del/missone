@@ -12,10 +12,12 @@ import BalanceCard from '../components/BalanceCard.jsx';
 import RecipientNavigationButton from '../components/RecipientNavigationButton.jsx';
 import RequestNavigationButton from '../components/RequestNavigationButton.jsx';
 import RequestHistoryButton from '../components/RequestHistoryButton.jsx';
+import PasskeyRegister from '../components/PasskeyRegister.jsx';
+import RequestNotifications from '../components/RequestNotifications.jsx';
 import './Home.css';
 
 export default function Home() {
-  const { currentUser } = useUsers();
+  const { currentUser, logout } = useUsers();
 
   return (
     <main className="screen home">
@@ -27,11 +29,18 @@ export default function Home() {
         <UserName user={currentUser} />
       </div>
 
+      <RequestNotifications key={currentUser?.accountNumber} accountNumber={currentUser?.accountNumber} />
+
       <AccountNumber user={currentUser} />
       <BalanceCard user={currentUser} />
-      <RecipientNavigationButton />
-      <RequestNavigationButton />
-      <RequestHistoryButton />
+
+      <nav className="home-actions" aria-label="主な操作">
+        <RecipientNavigationButton />
+        <RequestNavigationButton />
+        <RequestHistoryButton />
+      </nav>
+      <PasskeyRegister />
+      <button type="button" className="home-logout" onClick={logout}>ログアウト</button>
     </main>
   );
 }

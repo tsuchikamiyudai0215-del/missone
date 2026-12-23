@@ -73,11 +73,33 @@ function PayScreen({ paymentRequestId }) {
     return () => controller.abort();
   }, [paymentRequestId]);
 
+  // 期限を過ぎたら、リンク無効の画面へ移動する(開いたまま期限が来たときも)
+  const waitMs = !requestData || requestData.paidAt ? null : requestData.isExpired ? 0 : requestData.expiresInMs + 500;
+  useEffect(() => {
+    if (waitMs === null || submitting) return;
+    const timer = setTimeout(() => {
+      navigate(`/pay/${encodeURIComponent(paymentRequestId)}/expired`, { replace: true });
+    }, waitMs);
+    return () => clearTimeout(timer);
+  }, [waitMs, submitting, navigate, paymentRequestId]);
+
   const isPaid = Boolean(
     requestData &&
       (requestData.paidAt ||
         requestData.payerAccountNumber ||
         requestData.transferId != null)
+  );
+  const expiresAt =
+    requestData?.expiresAt ??
+    (requestData?.createdAt && Number.isFinite(Date.parse(requestData.createdAt))
+      ? new Date(Date.parse(requestData.createdAt) + 72 * 60 * 60 * 1000).toISOString()
+      : null);
+  const isExpired = Boolean(
+    requestData &&
+      !isPaid &&
+      (requestData.status === 'expired' ||
+        requestData.isExpired ||
+        (expiresAt && Date.now() >= Date.parse(expiresAt)))
   );
 
   const isOwnRequest = currentUser?.accountNumber === requestData?.requesterAccountNumber;
@@ -85,7 +107,7 @@ function PayScreen({ paymentRequestId }) {
     requestData && requestData.amount > currentUser.balance ? '残高が不足しています。' : '';
 
   const handlePay = async () => {
-    if (!requestData || inFlight.current || isPaid || isOwnRequest || balanceError) return;
+    if (!requestData || inFlight.current || isPaid || isExpired || isOwnRequest || balanceError) return;
 
     const effectivePayerAccount = currentUser?.accountNumber;
 
@@ -155,7 +177,7 @@ function PayScreen({ paymentRequestId }) {
     );
   }
 
-  if (!requestData) return null;
+  if (!requestData || requestData.isExpired) return null;
 
   const requesterDisplay =
     requestData.requester?.name ||
@@ -166,8 +188,8 @@ function PayScreen({ paymentRequestId }) {
       <section className="pay-card">
         <div className="pay-top">
           <span className="pay-id">ID: {requestData.paymentRequestId}</span>
-          <span className={`pay-badge ${isPaid ? 'is-paid' : ''}`}>
-            {isPaid ? '支払い済み' : '未払い'}
+          <span className={`pay-badge ${isPaid ? 'is-paid' : isExpired ? 'is-expired' : ''}`}>
+            {isPaid ? '支払い済み' : isExpired ? '期限切れ' : '未払い'}
           </span>
         </div>
 
@@ -207,6 +229,12 @@ function PayScreen({ paymentRequestId }) {
             <dt>請求作成日時</dt>
             <dd>{formatDateTime(requestData.createdAt)}</dd>
           </div>
+          {expiresAt && (
+            <div className="pay-meta-row">
+              <dt>有効期限</dt>
+              <dd>{formatDateTime(expiresAt)}</dd>
+            </div>
+          )}
           {isPaid && (
             <div className="pay-meta-row">
               <dt>支払い日時</dt>
@@ -215,7 +243,7 @@ function PayScreen({ paymentRequestId }) {
           )}
         </dl>
 
-        {(error || (!isPaid && (isOwnRequest || balanceError))) && (
+        {(error || (!isPaid && !isExpired && (isOwnRequest || balanceError))) && (
           <div className="pay-alert" role="alert">
             {error || (isOwnRequest ? '自分の請求には支払えません。別のユーザーでリンクを開いてください。' : balanceError)}
           </div>
@@ -228,6 +256,15 @@ function PayScreen({ paymentRequestId }) {
             </div>
             <button className="pay-btn" type="button" disabled>
               支払い済み
+            </button>
+          </>
+        ) : isExpired ? (
+          <>
+            <div className="pay-alert" role="alert">
+              この請求リンクは有効期限（72時間）が切れています。請求者に再発行を依頼してください。
+            </div>
+            <button className="pay-btn" type="button" disabled>
+              期限切れ
             </button>
           </>
         ) : (

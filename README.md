@@ -28,7 +28,6 @@
 
 ### これから作るもの
 
-- ログイン(今は自分が「山田 太郎」に固定。このまま一般公開はできない)
 
 ## 必要なもの
 
@@ -62,18 +61,26 @@ npm run dev
 保存するたびに画面が自動で更新されます。止めるときはターミナルで `Ctrl + C`。
 スマホ表示で確認するときは、Chrome のデベロッパーツールでスマホ表示に切り替えます。
 
-### 別の人として開く(動作確認用)
+### ログイン
 
-URL に `?user=u2` を付けると、その窓だけ別の人になります。窓を 2 つ並べると、送金が相手に届く様子を確認できます。
+最初にログイン画面が出ます。口座番号(7桁)とパスワード(数字4桁)を入れます。確認用のものは `server/seed.js` の `seedPasswords` にあります。
 
-| URL | 人 |
-|---|---|
-| http://localhost:5173/?user=u1 | 山田 太郎 |
-| http://localhost:5173/?user=u2 | 佐藤 花子 |
-| http://localhost:5173/?user=u3 | 鈴木 一郎 |
-| http://localhost:5173/?user=u4 | 高橋 美咲 |
+- ログインは **窓(タブ)ごと**。窓を 2 つ並べて別々の人でログインすると、送金が相手に届く様子を確認できる
+- 再読み込みしても残り、窓を閉じるか「ログアウト」を押すと終わる
+- ログインせずに請求リンクを開くと、ログインした後に支払い画面へ進む
+- 送金や支払いをするのは、サーバーが合鍵から判断した本人。画面から他人の口座番号を送っても断る
+- 他の人の残高は、サーバーが返さない
+- パスワードを 5 回続けて間違えると、1 分間ログインできない
 
-パスワードの確認はしていないので、ログインの代わりにはなりません。
+#### 顔・指紋でのログイン(Windows Hello など)
+
+1. 口座番号とパスワードでログインし、ホームの「顔・指紋を登録する」を押す
+2. 次からは、ログイン画面の「顔・指紋でログイン」だけで入れる
+
+- 登録したパソコンの Chrome で、`http://localhost:5173` を開いたときだけ使える。使えないパソコンではボタンが出ない
+- 顔や指紋のデータは、アプリにもサーバーにも届かない。保存するのは、確認用の公開鍵だけ
+
+サーバーの `/api` を呼ぶときは、`fetch` ではなく `src/store/session.js` の `apiFetch` を使います。
 
 ### データを最初に戻す
 
@@ -98,7 +105,6 @@ npm run db:reset
 
 - 画面を開いたとき・画面を移るたび・2 秒ごとに、サーバーから最新の残高を取る
 - データは各自のパソコンの中(`server/data.db`)にあり、メンバー同士では共有されない。Git にも上がらない
-- ユーザの一覧(残高など)は http://localhost:5173/api/users で見られる
 
 ### 送金の流れ
 
@@ -108,18 +114,43 @@ npm run db:reset
 4. 「自分の残高を減らす」「相手の残高を増やす」「履歴を残す」を 1 セットで行う(途中で失敗したら全部取り消す)
 5. 新しい残高を画面に返し、送金完了画面へ移動する
 
+### 請求リンクの期限
+
+| 発行からの時間 | 未払いのとき |
+|---|---|
+| 48 時間 | 請求した人への通知(`reminder`)が 1 回だけ出る |
+| 72 時間 | リンクが無効になり(`/pay/番号/expired` の画面へ移動)、支払いを断る。請求した人への通知(`expired`)が 1 回だけ出る。再発行できる |
+
+- 期限は保存せず、作成日時からそのつど計算する。支払いの直前にもサーバーで確かめる
+- 短い時間で確認するときは、`.env` に `REQUEST_HOUR_MS=1000` と書いて起動し直す(48 秒で通知、72 秒で無効)
+
+画面からは `src/store/paymentRequests.js` の関数を使う。
+
+| 関数 | できること |
+|---|---|
+| `getPaymentRequest(番号)` | 請求 1 件。`isExpired`(期限切れ)、`isReminderDue`(48 時間経過)、`expiresAt`(期限)、`expiresInMs`(残りミリ秒)、`reissuedAs`(再発行先の番号。なければ null)が付く |
+| `getRequestNotices(自分の口座番号)` | まだ見ていない通知の一覧。`{ kind, paymentRequestId, amount, message }` |
+| `markNoticeSeen(通知, 自分の口座番号)` | 通知を見たことにする。次からは出ない |
+| `reissuePaymentRequest(番号, 自分の口座番号)` | 期限切れの請求を作り直し、新しい請求を返す |
+| `getShareText(請求)` | コピー用の文(誰から・いくら・期限・リンク) |
+
 ### API
 
 | 依頼 | 内容 |
 |---|---|
-| `GET /api/users` | ユーザの一覧を返す |
+| `POST /api/login` | `accountNumber`, `password` を確かめて `{ token }` を返す。下の依頼には `Authorization: Bearer token` を付ける |
+| `POST /api/logout` | 合鍵を使えなくする |
+| `GET /api/users` | ユーザの一覧を返す。残高などは自分の分だけ |
 | `POST /api/transfers` | 送金する。`requestId`(受付番号), `fromAccountNumber`, `toAccountNumber`, `amount`, `message`(任意)を送る。成功すると、送金後のユーザの一覧を返す |
 | `POST /api/payment-requests` | `amount`, `message`, `requesterAccountNumber` から請求を作り、`{ paymentRequest }` を返す |
 | `GET /api/payment-requests/:paymentRequestId` | 請求IDから `{ paymentRequest }` を返す |
-| `GET /api/payment-requests?requesterAccountNumber=番号` | 請求者の一覧を `{ paymentRequests }` で返す |
-| `POST /api/payment-requests/:paymentRequestId/pay` | `payerAccountNumber` を受け取り、DB上の金額と残高で検証する。残高・取引・請求状態を一括更新し `{ paymentRequest }` を返す。同一支払者の再送は更新せず既存の結果を返す |
+| `GET /api/payment-requests` | 自分が作った請求の一覧を `{ paymentRequests }` で返す。再発行済みの古い請求は含めず、`reissueCount` に回数を付ける。古い請求は、詳細の `previousRequests` で見られる |
+| `POST /api/payment-requests/:paymentRequestId/pay` | `payerAccountNumber` を受け取り、DB上の金額と残高で検証する。残高・取引・請求状態を一括更新し `{ paymentRequest }` を返す。同一支払者の再送は更新せず既存の結果を返す。72時間を過ぎた請求は 410 で断る |
+| `POST /api/payment-requests/:paymentRequestId/reissue` | `requesterAccountNumber` を受け取り、期限切れの請求を作り直して新しい `{ paymentRequest }` を返す |
+| `GET /api/request-notices?requesterAccountNumber=番号` | 請求した人がまだ見ていない通知を `{ notices }` で返す |
+| `POST /api/request-notices/:paymentRequestId/seen` | `requesterAccountNumber` と `kind`(`reminder` / `expired`)を受け取り、通知を見たことにする |
 
-請求の結合テストは、`/?user=u1` で請求を作り、共有用リンクの末尾に `?user=u2` を付けて別のユーザーで開く。支払い後、`/?user=u1` に戻り請求履歴で支払い済みになったことを確認する。ローカルの開発用DBを使うため、別PCには共有リンクだけではデータが届かない。
+請求の結合テストは、窓を2つ開いて別々の人でログインし、片方で作った請求リンクをもう片方の窓で開いて支払う。最初の窓の請求状況で、支払済みになったことを確認する。ローカルの開発用DBを使うため、別PCには共有リンクだけではデータが届かない。
 
 ### データベース
 
@@ -128,7 +159,7 @@ npm run db:reset
 | ユーザー `users` | 口座番号 | 名前・フリガナ・残高・銀行コード・支店名・支店番号・預金方式・アイコン |
 | 取引情報 `transfers` | 送金 ID | 受付番号・金額・日時・送金元・送金先・メッセージ |
 | 銀行 `banks` | 銀行コード | 銀行名 |
-| 請求情報 `paymentRequests` | 請求 ID | 請求金額・メッセージ・請求者の口座番号・請求作成日時・支払者の口座番号・対応する送金取引 ID・支払い日時 |
+| 請求情報 `paymentRequests` | 請求 ID | 請求金額・メッセージ・請求者の口座番号・請求作成日時・支払者の口座番号・対応する送金取引 ID・支払い日時・再発行先請求 ID |
 
 人・残高・銀行を変えるときは `server/seed.js` を直す。**名前や番号は、必ず架空のものにする。**
 

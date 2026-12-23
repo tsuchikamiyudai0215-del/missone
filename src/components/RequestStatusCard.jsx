@@ -1,13 +1,17 @@
-// ステップ9: 請求情報と支払済みアカウントを表示するカード部品
+// ステップ9・10: 請求情報と支払済みアカウント・有効期限(72時間)を表示するカード部品
 //
 // 使い方:
 //   一覧表示: <RequestStatusCard request={request} onSelect={handleSelect} />
-//   詳細表示: <RequestStatusCard request={request} showDetail />
+//   詳細表示: <RequestStatusCard request={request} showDetail onReissue={handleReissue} reissuing={reissuing} reissueError={reissueError} />
 
 import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router';
+import { getShareText } from '../store/paymentRequests.js';
 import { formatYen } from '../utils.js';
 import UserIcon from './UserIcon.jsx';
 import './RequestStatusCard.css';
+
+const EXPIRATION_MS = 72 * 60 * 60 * 1000;
 
 const fullDateTimeFormatter = new Intl.DateTimeFormat('ja-JP', {
   year: 'numeric',
@@ -31,7 +35,14 @@ function formatDateTime(value, compact = false) {
   return (compact ? compactDateTimeFormatter : fullDateTimeFormatter).format(date);
 }
 
-async function copyText(text) {
+function getExpiresAt(request) {
+  if (request.expiresAt) return request.expiresAt;
+  const createdMs = Date.parse(request.createdAt);
+  if (!Number.isFinite(createdMs)) return null;
+  return new Date(createdMs + EXPIRATION_MS).toISOString();
+}
+
+export async function copyText(text) {
   if (navigator.clipboard?.writeText) {
     try {
       await navigator.clipboard.writeText(text);
@@ -56,7 +67,14 @@ async function copyText(text) {
   return copied;
 }
 
-export default function RequestStatusCard({ request, onSelect, showDetail = false }) {
+export default function RequestStatusCard({
+  request,
+  onSelect,
+  showDetail = false,
+  onReissue,
+  reissuing = false,
+  reissueError = '',
+}) {
   const [copyState, setCopyState] = useState('idle'); // 'idle' | 'copied' | 'error'
   const timerRef = useRef(null);
 
@@ -64,20 +82,47 @@ export default function RequestStatusCard({ request, onSelect, showDetail = fals
     if (timerRef.current) clearTimeout(timerRef.current);
   }, []);
 
-  const isPaid = Boolean(request.payerAccountNumber);
+  const isPaid =
+    request.status === 'paid' ||
+    Boolean(request.payerAccountNumber || request.paidAt);
+  const reissuedToId = request.reissuedAs ?? request.reissuedToId ?? null;
+  const isReissued =
+    !isPaid && (request.status === 'reissued' || Boolean(reissuedToId));
+  const expiresAt = getExpiresAt(request);
+  const isExpired =
+    !isPaid &&
+    !isReissued &&
+    (request.status === 'expired' ||
+      Boolean(request.isExpired) ||
+      (expiresAt !== null && Date.now() >= Date.parse(expiresAt)));
+
+  const statusLabel = isPaid
+    ? '支払済み'
+    : isReissued
+      ? '再発行済み'
+      : isExpired
+        ? '期限切れ'
+        : request.isReminderDue ? '未入金' : '未払い';
+  const badgeClass = isPaid
+    ? 'request-status-card-badge request-status-card-badge-paid'
+    : isExpired
+      ? 'request-status-card-badge request-status-card-badge-expired'
+      : 'request-status-card-badge request-status-card-badge-unpaid';
+
   const payer =
     request.payer ??
     (isPaid ? { accountNumber: request.payerAccountNumber, name: '', icon: '' } : null);
-  const badgeClass = isPaid
-    ? 'request-status-card-badge request-status-card-badge-paid'
-    : 'request-status-card-badge request-status-card-badge-unpaid';
   const paymentUrl =
     typeof window !== 'undefined'
       ? `${window.location.origin}/pay/${encodeURIComponent(request.paymentRequestId)}`
       : `/pay/${encodeURIComponent(request.paymentRequestId)}`;
+  const shareText =
+    typeof window !== 'undefined' && expiresAt
+      ? getShareText({ ...request, expiresAt })
+      : paymentUrl;
 
   async function handleCopyLink() {
-    const ok = await copyText(paymentUrl);
+    const ok = await copyText(shareText);
     setCopyState(ok ? 'copied' : 'error');
     if (timerRef.current) clearTimeout(timerRef.current);
     timerRef.current = setTimeout(() => setCopyState('idle'), 2000);
@@ -94,6 +139,14 @@ export default function RequestStatusCard({ request, onSelect, showDetail = fals
         >
           {isPaid && payer ? (
             <UserIcon user={payer} size="sm" />
+          ) : isReissued ? (
+            <span className="request-status-card-unpaid-icon" aria-hidden="true">
+              再
+            </span>
+          ) : isExpired ? (
+            <span className="request-status-card-expired-icon" aria-hidden="true">
+              切
+            </span>
           ) : (
             <span className="request-status-card-unpaid-icon" aria-hidden="true">
               未
@@ -108,12 +161,19 @@ export default function RequestStatusCard({ request, onSelect, showDetail = fals
               <span className="request-status-card-message-compact">{request.message}</span>
             )}
             <span className="request-status-card-sub">
-              {isPaid && payer ? payer.name || payer.accountNumber : '支払い待ち'}
+              {isPaid && payer
+                ? payer.name || payer.accountNumber
+                : isReissued
+                  ? '再発行済み'
+                  : isExpired
+                    ? '有効期限切れ'
+                    : request.isReminderDue ? '入金未確認' : '支払い待ち'}
+              {request.reissueCount > 0 && ` ・再発行${request.reissueCount}回`}
             </span>
           </div>
 
           <div className="request-status-card-side">
-            <span className={badgeClass}>{isPaid ? '支払済み' : '未払い'}</span>
+            <span className={badgeClass}>{statusLabel}</span>
             <span className="request-status-card-date-compact">
               {formatDateTime(request.createdAt, true)}
             </span>
@@ -128,7 +188,7 @@ export default function RequestStatusCard({ request, onSelect, showDetail = fals
     <section className="request-status-card request-status-card-detail">
       <div className="request-status-card-header">
         <span className="request-status-card-amount">{formatYen(request.amount)}</span>
-        <span className={badgeClass}>{isPaid ? '支払済み' : '未払い'}</span>
+        <span className={badgeClass}>{statusLabel}</span>
       </div>
 
       {request.message ? (
@@ -141,7 +201,14 @@ export default function RequestStatusCard({ request, onSelect, showDetail = fals
         )
       )}
 
-      <p className="request-status-card-date">請求日時: {formatDateTime(request.createdAt)}</p>
+      <div className="request-status-card-dates">
+        <p className="request-status-card-date">請求日時: {formatDateTime(request.createdAt)}</p>
+        {expiresAt && (
+          <p className="request-status-card-date">
+            有効期限: {formatDateTime(expiresAt)}（72時間）
+          </p>
+        )}
+      </div>
 
       <div className="request-status-card-payer-area">
         <span className="request-status-card-payer-label">支払済みアカウント</span>
@@ -160,25 +227,76 @@ export default function RequestStatusCard({ request, onSelect, showDetail = fals
             </div>
           </div>
         ) : (
-          <p className="request-status-card-unpaid">まだ支払われていません</p>
+          <p className="request-status-card-unpaid">
+            {isReissued
+              ? '再発行済みのため、このリンクでは支払われませんでした'
+              : isExpired
+                ? '有効期限内に支払われませんでした'
+                : 'まだ支払われていません'}
+          </p>
         )}
       </div>
 
       {showDetail && (
         <div className="request-status-card-link-area">
           <span className="request-status-card-payer-label">請求リンク</span>
-          <p className="request-status-card-link-url">{paymentUrl}</p>
-          <button
-            type="button"
-            className="request-status-card-copy-button"
-            onClick={handleCopyLink}
-          >
-            {copyState === 'copied' ? 'コピーしました！' : '請求リンクをコピー'}
-          </button>
-          {copyState === 'error' && (
-            <p role="alert" className="request-status-card-copy-error">
-              コピーできませんでした。URLを選択してコピーしてください。
-            </p>
+          {isReissued ? (
+            <>
+              <p className="request-status-card-unpaid" role="status">
+                この請求リンクはすでに再発行済みです（同じ請求から複数回は再発行できません）。
+              </p>
+              <p className="request-status-card-link-url request-status-card-link-url-expired">
+                {paymentUrl}
+              </p>
+              {reissuedToId && (
+                <Link
+                  className="request-status-card-copy-button request-status-card-link-button"
+                  to={`/request-status/${encodeURIComponent(reissuedToId)}`}
+                >
+                  再発行した請求を確認する
+                </Link>
+              )}
+            </>
+          ) : isExpired ? (
+            <>
+              <p className="request-status-card-expired-notice" role="status">
+                この請求リンクは有効期限（72時間）が切れています。同じ内容で新しいリンクを再発行できます。
+              </p>
+              <p className="request-status-card-link-url request-status-card-link-url-expired">
+                {paymentUrl}
+              </p>
+              {onReissue && (
+                <button
+                  type="button"
+                  className="request-status-card-reissue-button"
+                  disabled={reissuing}
+                  onClick={onReissue}
+                >
+                  {reissuing ? '再発行しています…' : '同じ内容で再発行してコピー'}
+                </button>
+              )}
+              {reissueError && (
+                <p role="alert" className="request-status-card-copy-error">
+                  {reissueError}
+                </p>
+              )}
+            </>
+          ) : (
+            <>
+              <p className="request-status-card-link-url">{shareText}</p>
+              <button
+                type="button"
+                className="request-status-card-copy-button"
+                onClick={handleCopyLink}
+              >
+                {copyState === 'copied' ? 'メッセージとリンクをコピーしました！' : '請求リンクをコピー'}
+              </button>
+              {copyState === 'error' && (
+                <p role="alert" className="request-status-card-copy-error">
+                  コピーできませんでした。テキストを選択してコピーしてください。
+                </p>
+              )}
+            </>
           )}
         </div>
       )}

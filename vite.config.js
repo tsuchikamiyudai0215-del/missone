@@ -6,5 +6,7 @@ export default defineConfig({
   server: {
     // /api で始まる通信は、サーバー(server/index.js)に渡す
     proxy: { '/api': 'http://127.0.0.1:3000' },
+    // DB やサーバーのコードを、ブラウザから直接開けないようにする(server 以外は Vite の初期設定と同じ)
+    fs: { deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/server/**'] },
   },
 });

@@ -46,7 +46,7 @@
 .request-link-card-amount { font-size: var(--font-xl); font-variant-numeric: tabular-nums; }
 .request-link-card-copy { display: grid; gap: var(--space-s); }
 .request-link-card-copy label { font-weight: bold; font-size: var(--font-m); }
-.request-link-card-copy input {
+.request-link-card-copy textarea {
   width: 100%;
   min-height: 48px;
   border-radius: var(--radius);

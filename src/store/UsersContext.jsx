@@ -2,30 +2,22 @@
 // 残高・氏名などは必ずサーバーの SQLite データを使用する。
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router';
-import { users as legacyUsers, CURRENT_USER_ID } from '../data/users.js';
+import { users as legacyUsers } from '../data/users.js';
+import { apiFetch, clearToken } from './session.js';
+import Login from '../screens/Login.jsx';
 
 const UsersContext = createContext(null);
 // 既存の /transfer/u2 などの URL と、DBの口座番号を対応させる。
-// 仮ログインの口座番号のみ従来の設定から取得する。
 const legacyIds = new Map(legacyUsers.map(user => [user.accountNumber, user.id]));
-const currentAccountNumber = legacyUsers.find(user => user.id === selectUserId())?.accountNumber;
 
 // 自動で最新の残高を取り直す間隔(ミリ秒)
 const REFRESH_INTERVAL = 2000;
 
-// 動作確認用。http://localhost:5173/?user=u2 で開くと、その窓だけ u2 の人になる。
-// 画面を移動しても続くように、窓ごとの保存場所(sessionStorage)に覚えておく。
-// パスワードの確認はしていないので、本物のログインの代わりにはならない。
-function selectUserId() {
-  const requested = new URLSearchParams(window.location.search).get('user');
-  if (legacyUsers.some(user => user.id === requested)) sessionStorage.setItem('userId', requested);
-  return sessionStorage.getItem('userId') ?? CURRENT_USER_ID;
-}
-
+// 残高が付いているのは、ログインしている本人だけ(他の人の残高はサーバーが返さない)
 function normalizeUsers(payload) {
-  if (!Array.isArray(payload?.users) || payload.users.some(user =>
-    typeof user.accountNumber !== 'string' || !Number.isSafeInteger(user.balance) || user.balance < 0
-  )) {
+  const me = Array.isArray(payload?.users) &&
+    payload.users.find(user => user.accountNumber === payload.currentAccountNumber);
+  if (!me || !Number.isSafeInteger(me.balance) || me.balance < 0) {
     throw new Error('ユーザー情報を取得できません。');
   }
   return payload.users.map(user => ({
@@ -60,7 +52,7 @@ async function postTransfer(request) {
   let response;
   let payload;
   try {
-    response = await fetch('/api/transfers', {
+    response = await apiFetch('/api/transfers', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(request),
@@ -69,13 +61,15 @@ async function postTransfer(request) {
   } catch {
     throw uncertainError();
   }
-  if (response.status === 400 && typeof payload?.error === 'string') throw new Error(payload.error);
+  if (response.status >= 400 && response.status < 500 && typeof payload?.error === 'string') throw new Error(payload.error);
   if (!response.ok) throw uncertainError();
   return payload;
 }
 
 export function UsersProvider({ children }) {
   const [users, setUsers] = useState(null);
+  const [currentAccountNumber, setCurrentAccountNumber] = useState(null);
+  const [needsLogin, setNeedsLogin] = useState(false);
   const [loadError, setLoadError] = useState('');
   const requestVersion = useRef(0);
   const { pathname } = useLocation();
@@ -83,13 +77,20 @@ export function UsersProvider({ children }) {
   const refreshUsers = useCallback(async () => {
     const version = ++requestVersion.current;
     try {
-      const response = await fetch('/api/users', { cache: 'no-store' });
-      if (!response.ok) throw new Error('残高を取得できません。');
-      const nextUsers = normalizeUsers(await response.json());
-      if (!nextUsers.some(user => user.accountNumber === currentAccountNumber)) {
-        throw new Error('ログイン中のユーザーが見つかりません。');
+      const response = await apiFetch('/api/users', { cache: 'no-store' });
+      if (response.status === 401) {
+        if (version === requestVersion.current) {
+          setNeedsLogin(true);
+          setUsers(null);
+        }
+        throw new Error('ログインしてください。');
       }
+      if (!response.ok) throw new Error('残高を取得できません。');
+      const payload = await response.json();
+      const nextUsers = normalizeUsers(payload);
       if (version === requestVersion.current) {
+        setNeedsLogin(false);
+        setCurrentAccountNumber(payload.currentAccountNumber);
         setUsers(nextUsers);
         setLoadError('');
       }
@@ -111,6 +112,13 @@ export function UsersProvider({ children }) {
       if (!document.hidden) refreshUsers().catch(() => {});
     }, REFRESH_INTERVAL);
     return () => clearInterval(timer);
+  }, [refreshUsers]);
+
+  const logout = useCallback(async () => {
+    await apiFetch('/api/logout', { method: 'POST' });
+    clearToken();
+    sessionStorage.removeItem(PENDING_KEY);
+    await refreshUsers().catch(() => {}); // 401 になり、ログイン画面に変わる
   }, [refreshUsers]);
 
   const currentUser = users?.find(user => user.accountNumber === currentAccountNumber);
@@ -151,7 +159,10 @@ export function UsersProvider({ children }) {
     } catch {
       throw uncertainError();
     }
-  }, []);
+  }, [currentAccountNumber]);
+
+  // ログインしていなければ、どの URL でもログイン画面を出す。終わると開いていた URL の画面になる
+  if (needsLogin) return <Login onLogin={refreshUsers} />;
 
   // 初回取得が終わるまで既存のホームや一覧を描画しない(仮残高は表示しない)。
   if (!users) {
@@ -164,7 +175,7 @@ export function UsersProvider({ children }) {
     );
   }
 
-  const value = { users, currentUser, getUserById, refreshUsers, transfer };
+  const value = { users, currentUser, getUserById, refreshUsers, transfer, logout };
   return <UsersContext.Provider value={value}>{children}</UsersContext.Provider>;
 }
 
