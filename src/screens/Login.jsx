@@ -67,7 +67,7 @@ export default function Login({ onLogin }) {
     <main className="screen login">
       <h1>ログイン</h1>
       {pathname.startsWith('/pay/') && <p>請求が届いています。ログインすると、内容を確認できます。</p>}
-      {pathname.startsWith('/receive/') && <p>送金リンクが届いています。ログインすると、受け取る内容を確認できます。</p>}
+      {pathname.startsWith('/receive/') && <p>送金が届いています。ログインすると、内容を確認できます。</p>}
 
       <form className="login-form" onSubmit={handleSubmit}>
         <div className="login-field">

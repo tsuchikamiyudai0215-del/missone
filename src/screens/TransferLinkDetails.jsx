@@ -3,9 +3,28 @@ import { Link, useParams } from 'react-router';
 import TransferLinkCard, { TransferLinkShare } from '../components/TransferLinkCard.jsx';
 import { useUsers } from '../store/UsersContext.jsx';
 import {
-  cancelTransferLink, getTransferLink, getTransferReceiveUrl, receiveTransferLink,
+  cancelTransferLink, getTransferLink, receiveTransferLink,
 } from '../store/transferLinks.js';
+import { formatYen } from '../utils.js';
 import './TransferLink.css';
+
+// 受け取れない・受け取りが終わったリンクの説明(受け取り待ちのときは出さない)
+function getClosedNote(link, receive) {
+  if (link.status === 'expired') {
+    return receive && !link.isSender
+      ? 'この送金リンクは有効期限（72時間）が切れています。送金者に再度リンクの作成を依頼してください。'
+      : 'この送金リンクは有効期限（72時間）が切れています。送金額は利用可能残高に戻りました。';
+  }
+  if (link.status === 'cancelled') {
+    return receive && !link.isSender
+      ? 'この送金リンクは送金者により取り消されました。'
+      : 'この送金リンクは取り消し済みです。送金額は利用可能残高に戻りました。';
+  }
+  if (link.status === 'received' && !link.isSender && !link.isRecipient) {
+    return 'この送金リンクはすでに受け取り済みです。';
+  }
+  return '';
+}
 
 export default function TransferLinkDetails({ receive = false }) {
   const { transferLinkId } = useParams();
@@ -72,6 +91,7 @@ function TransferLinkScreen({ transferLinkId, receive, refreshUsers }) {
   }
 
   const pending = link?.status === 'pending';
+  const closedNote = link ? getClosedNote(link, receive) : '';
   return (
     <main className="screen transfer-link">
       <header>
@@ -80,7 +100,8 @@ function TransferLinkScreen({ transferLinkId, receive, refreshUsers }) {
       </header>
 
       {link ? <TransferLinkCard link={link} /> :
-        !loadError && <p role="status">送金リンクを確認しています…</p>}
+        !loadError && <p role="status">送金情報を取得しています…</p>}
+      {closedNote && <p className="transfer-link-note" role="status">{closedNote}</p>}
       {loadError && (
         <section className="transfer-link-actions">
           <p className="transfer-link-error" role="alert">{loadError}</p>
@@ -90,13 +111,13 @@ function TransferLinkScreen({ transferLinkId, receive, refreshUsers }) {
 
       {pending && !receive && (
         <>
-          <TransferLinkShare url={getTransferReceiveUrl(transferLinkId)} />
+          <TransferLinkShare link={link} />
           <section className="transfer-link-actions">
             {confirmCancel ? (
               <>
-                <p className="transfer-link-note">取り消すと共有したリンクは無効になり、確保した金額は利用可能残高に戻ります。</p>
+                <p className="transfer-link-note">取り消すと、共有済みのリンクは無効になります。送金額は利用可能残高に戻ります。</p>
                 <button className="transfer-link-secondary" type="button" onClick={handleAction} disabled={busy}>
-                  {busy ? '取り消し中…' : '取り消しを確定'}
+                  {busy ? '取り消しています…' : 'リンクの取り消しを確定'}
                 </button>
                 <button className="transfer-link-back" type="button" onClick={() => setConfirmCancel(false)} disabled={busy}>戻る</button>
               </>
@@ -108,10 +129,10 @@ function TransferLinkScreen({ transferLinkId, receive, refreshUsers }) {
       )}
 
       {pending && receive && (link.isSender ? (
-        <p className="transfer-link-note">自分で作成したリンクは受け取れません。</p>
+        <p className="transfer-link-note">自分が作成した送金リンクは受け取れません。別のユーザーでリンクを開いてください。</p>
       ) : (
         <button className="transfer-link-primary" type="button" onClick={handleAction} disabled={busy}>
-          {busy ? '受け取り中…' : '受け取る'}
+          {busy ? '受け取り情報を保存しています…' : `${formatYen(link.amount)} を受け取る`}
         </button>
       ))}
       {actionError && <p className="transfer-link-error" role="alert">{actionError}</p>}

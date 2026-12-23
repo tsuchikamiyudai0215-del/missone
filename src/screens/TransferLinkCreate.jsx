@@ -57,6 +57,7 @@ export default function TransferLinkCreate() {
       <header>
         <Link to="/recipients" className="transfer-link-back">‹ 送金先一覧</Link>
         <h1>送金リンク作成</h1>
+        <p className="transfer-link-note">金額を入力して、相手に共有するリンクを作成します。</p>
       </header>
       <TransferLinkCreateForm
         user={currentUser} amount={amount} message={message} availableBalance={availableBalance}

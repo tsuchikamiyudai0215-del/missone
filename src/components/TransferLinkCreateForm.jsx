@@ -27,13 +27,12 @@ export default function TransferLinkCreateForm({
       </fieldset>
 
       <p className="transfer-link-note">
-        {reservedAmount === null ? '作成すると送金額が確保されます。' :
-          `作成すると ${formatYen(reservedAmount)} が確保されます。`}
-        リンクの有効期限は作成から72時間です。
+        リンクを作成すると、{reservedAmount === null ? '送金額' : formatYen(reservedAmount)}が利用可能残高から差し引かれます。
+        有効期限は作成から72時間です。期限内に受け取られなかった場合は、利用可能残高に戻ります。
       </p>
       {error && <p className="transfer-link-error" role="alert">{error}</p>}
       <button className="transfer-link-primary" type="submit" disabled={reservedAmount === null || submitting}>
-        {submitting ? '作成中…' : '送金リンクを作成'}
+        {submitting ? '作成しています…' : '送金リンクを作成'}
       </button>
     </form>
   );

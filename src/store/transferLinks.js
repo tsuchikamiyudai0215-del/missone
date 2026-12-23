@@ -1,3 +1,4 @@
+import { formatYen } from '../utils.js';
 import { apiFetch } from './session.js';
 
 const API = '/api/transfer-links';
@@ -62,6 +63,21 @@ export async function cancelTransferLink(id) {
 export async function receiveTransferLink(id) {
   const { transferLink } = await request(endpoint(id) + '/receive', { method: 'POST' });
   return transferLink;
+}
+
+const deadlineFormatter = new Intl.DateTimeFormat('ja-JP', {
+  month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit',
+});
+
+/** リンクをコピーしたときに一緒に貼り付けられる文(請求の getShareText と同じ形) */
+export function getTransferShareText(link) {
+  return [
+    `${link.senderName}さんから${formatYen(link.amount)}の送金が届いています。`,
+    ...(link.message ? [`メッセージ:${link.message}`] : []),
+    `受け取り期限:${deadlineFormatter.format(new Date(link.expiresAt))}`,
+    '',
+    getTransferReceiveUrl(link.transferLinkId),
+  ].join('\n');
 }
 
 export function getTransferReceiveUrl(id) {

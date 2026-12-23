@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { formatYen } from '../utils.js';
-import { transferLinkStatus } from '../store/transferLinks.js';
+import { getTransferReceiveUrl, getTransferShareText, transferLinkStatus } from '../store/transferLinks.js';
 
 const dateFormatter = new Intl.DateTimeFormat('ja-JP', {
   year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit',
@@ -25,7 +25,10 @@ export default function TransferLinkCard({ link }) {
   );
 }
 
-export function TransferLinkShare({ url }) {
+export function TransferLinkShare({ link }) {
+  const url = getTransferReceiveUrl(link.transferLinkId);
+  // リンクだけでなく、誰からのいくらの送金かと期限も一緒にコピーする
+  const shareText = getTransferShareText(link);
   const [copyStatus, setCopyStatus] = useState('');
   const [manualCopy, setManualCopy] = useState(false);
   const inputRef = useRef(null);
@@ -39,24 +42,24 @@ export function TransferLinkShare({ url }) {
 
   async function copyLink() {
     try {
-      await navigator.clipboard.writeText(url);
+      await navigator.clipboard.writeText(shareText);
       setManualCopy(false);
-      setCopyStatus('リンクをコピーしました。');
+      setCopyStatus('メッセージとリンクをコピーしました。');
     } catch {
       setManualCopy(true);
       inputRef.current?.select();
-      setCopyStatus('自動コピーできなかったため、表示されたURLを手動でコピーしてください。');
+      setCopyStatus('自動コピーできませんでした。選択された文を手動でコピーしてください。');
     }
   }
 
   return (
     <section className="transfer-link-share">
       <h2>共有用リンク</h2>
-      <p className="transfer-link-note">リンクを受け取った人が先着で1回だけ受け取れます。送りたい相手に共有してください。</p>
-      {manualCopy ? (
-        <textarea className="transfer-link-url" aria-label="手動コピー用URL" ref={inputRef} rows={3} value={url} readOnly />
-      ) : (
-        <a className="transfer-link-url" href={url}>{url}</a>
+      <p className="transfer-link-note">このリンクを送金相手に共有してください。最初に受け取り手続きをした1名のみ受け取れます。</p>
+      <a className="transfer-link-url" href={url}>{url}</a>
+      {manualCopy && (
+        <textarea className="transfer-link-url" aria-label="手動コピー用の文" ref={inputRef} rows={6} value={shareText} readOnly
+          onFocus={event => event.currentTarget.select()} />
       )}
       <button type="button" className="transfer-link-primary" onClick={copyLink}>リンクをコピー</button>
       {copyStatus && <p role="status" className="transfer-link-note">{copyStatus}</p>}
