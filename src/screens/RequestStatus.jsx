@@ -95,7 +95,7 @@ export default function RequestStatus() {
     <main className="screen request-status">
       <header className="request-status-heading">
         <Link className="request-status-back" to="/request-history">
-          ‹ 請求状況一覧
+          ‹ 取引履歴
         </Link>
         <h1>支払い状況</h1>
       </header>

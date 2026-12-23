@@ -1,0 +1,137 @@
+.transaction-detail-dialog {
+  width: min(calc(100vw - 32px), 380px);
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-bg);
+  color: var(--color-text);
+}
+
+.transaction-detail-dialog::backdrop {
+  background: color-mix(in srgb, var(--color-text) 45%, transparent);
+}
+
+.transaction-detail-dialog-body {
+  padding: var(--space);
+  display: grid;
+  gap: var(--space);
+}
+
+.transaction-detail-dialog-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-s);
+}
+
+.transaction-detail-dialog-header h2 {
+  margin: 0;
+  font-size: var(--font-l);
+}
+
+.transaction-detail-dialog-status {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--color-bg-card);
+  border: 1px solid var(--color-border);
+  color: var(--color-text);
+  font-size: var(--font-s);
+  font-weight: 600;
+}
+
+.transaction-detail-dialog-amount {
+  margin: 0;
+  font-size: var(--font-xl);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.transaction-detail-dialog-party {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border-radius: var(--radius);
+  background: var(--color-bg-card);
+}
+
+.transaction-detail-dialog-party-info {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.transaction-detail-dialog-party-role {
+  font-size: var(--font-s);
+  color: var(--color-sub-text);
+}
+
+.transaction-detail-dialog-party-name {
+  font-size: var(--font-m);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.transaction-detail-dialog-party-account {
+  font-size: var(--font-s);
+  color: var(--color-sub-text);
+  overflow-wrap: anywhere;
+}
+
+.transaction-detail-dialog-list {
+  margin: 0;
+  display: grid;
+}
+
+.transaction-detail-dialog-list > div {
+  display: grid;
+  grid-template-columns: 6em minmax(0, 1fr);
+  gap: var(--space-s);
+  align-items: baseline;
+  padding: var(--space-s) 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.transaction-detail-dialog-list > div:last-child {
+  border-bottom: 0;
+}
+
+.transaction-detail-dialog-list dt {
+  font-size: var(--font-s);
+  color: var(--color-sub-text);
+}
+
+.transaction-detail-dialog-list dd {
+  margin: 0;
+  text-align: right;
+  font-size: var(--font-m);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.transaction-detail-dialog-close {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: var(--space-s) var(--space);
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--color-main);
+  color: var(--color-bg);
+  font: inherit;
+  font-size: var(--font-m);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.transaction-detail-dialog-close:hover,
+.transaction-detail-dialog-close:active {
+  background: var(--color-main-dark);
+}
+
+.transaction-detail-dialog-close:focus-visible {
+  outline: 2px solid var(--color-main-dark);
+  outline-offset: 2px;
+}
