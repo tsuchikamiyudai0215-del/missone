@@ -68,4 +68,25 @@
 .message-input textarea:disabled {
   opacity: 0.6;
   cursor: not-allowed;
+  cursor: pointer;
+}
+
+
+.transfer-confirm-button.cancel {
+  background: var(--color-bg);
+  color: var(--color-main);
+}
+
+.transfer-confirm-button.confirm {
+  background: var(--color-main);
+  color: white;
+}
+
+.transfer-confirm-button:hover {
+  opacity: 0.85;
+}
+
+.transfer-confirm-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
