@@ -26,7 +26,7 @@ export default function SplitPayCard({ split, user, error, balanceError, submitt
       </div>
       <dl className="pay-meta">
         <div className="pay-meta-row"><dt>支払元</dt><dd>{user.name}</dd></div>
-        <div className="pay-meta-row"><dt>現在の残高</dt><dd>{formatYen(user.availableBalance ?? user.balance)}</dd></div>
+        <div className="pay-meta-row"><dt>利用可能残高</dt><dd>{formatYen(user.availableBalance)}</dd></div>
         <div className="pay-meta-row"><dt>残りの枠</dt><dd>あと{split.slotCount - split.paidCount}人</dd></div>
         <div className="pay-meta-row"><dt>有効期限</dt><dd>{deadlineFormatter.format(new Date(split.expiresAt))}</dd></div>
       </dl>

@@ -775,26 +775,24 @@ export function paySplit({ splitId, payerAccountNumber }) {
     if (split.status === 'full') throw new SplitError('この割り勘は全員支払い済みです。', 409);
     if (split.status === 'expired') throw new SplitError('この割り勘のリンクは期限切れです。', 410);
 
-    // availableBalance は、送金リンクで預けている分を除いた残高(送金リンクの機能が入ると付く)
     const payer = getUser(payerAccountNumber);
     const organizer = getUser(split.organizerAccountNumber);
     if (!payer || !organizer) throw new SplitError('ユーザーが見つかりません。');
-    const { error } = validateAmount(String(split.amountPerPerson), payer.availableBalance ?? payer.balance);
+    const { error } = validateAmount(String(split.amountPerPerson), payer.availableBalance);
     if (error) throw new SplitError(error);
     if (!Number.isSafeInteger(organizer.balance + split.amountPerPerson)) throw new SplitError('受取先の残高上限を超えています。');
 
     const paidAt = new Date().toISOString();
-    const addBalance = db.prepare('UPDATE users SET balance = balance + ? WHERE accountNumber = ?');
-    addBalance.run(-split.amountPerPerson, payer.accountNumber);
-    addBalance.run(split.amountPerPerson, organizer.accountNumber);
-    const { lastInsertRowid } = db
-      .prepare(
-        `INSERT INTO transfers (requestId, amount, createdAt, fromAccountNumber, toAccountNumber, message)
-         VALUES (?, ?, ?, ?, ?, ?)`,
-      )
-      .run(randomUUID(), split.amountPerPerson, paidAt, payer.accountNumber, organizer.accountNumber, split.name);
+    const transferId = recordTransfer({
+      requestId: randomUUID(),
+      amount: split.amountPerPerson,
+      createdAt: paidAt,
+      fromAccountNumber: payer.accountNumber,
+      toAccountNumber: organizer.accountNumber,
+      message: split.name,
+    });
     db.prepare('INSERT INTO splitPayments (splitId, payerAccountNumber, transferId, paidAt) VALUES (?, ?, ?, ?)')
-      .run(splitId, payer.accountNumber, lastInsertRowid, paidAt);
+      .run(splitId, payer.accountNumber, transferId, paidAt);
     return getSplit(splitId, payerAccountNumber);
   });
 }

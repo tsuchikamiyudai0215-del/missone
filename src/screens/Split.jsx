@@ -89,7 +89,7 @@ function SplitScreen({ splitId }) {
   return (
     <main className="pay-page">
       <SplitPayCard split={split} user={currentUser} error={payError} submitting={submitting} onPay={handlePay}
-        balanceError={validateAmount(String(split.amountPerPerson), currentUser.availableBalance ?? currentUser.balance).error} />
+        balanceError={validateAmount(String(split.amountPerPerson), currentUser.availableBalance).error} />
     </main>
   );
 }
