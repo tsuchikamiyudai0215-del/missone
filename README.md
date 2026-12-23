@@ -144,7 +144,7 @@ npm run db:reset
 | `POST /api/transfers` | 送金する。`requestId`(受付番号), `fromAccountNumber`, `toAccountNumber`, `amount`, `message`(任意)を送る。成功すると、送金後のユーザの一覧を返す |
 | `POST /api/payment-requests` | `amount`, `message`, `requesterAccountNumber` から請求を作り、`{ paymentRequest }` を返す |
 | `GET /api/payment-requests/:paymentRequestId` | 請求IDから `{ paymentRequest }` を返す |
-| `GET /api/payment-requests?requesterAccountNumber=番号` | 請求者の一覧を `{ paymentRequests }` で返す |
+| `GET /api/payment-requests` | 自分が作った請求の一覧を `{ paymentRequests }` で返す。再発行済みの古い請求は含めず、`reissueCount` に回数を付ける。古い請求は、詳細の `previousRequests` で見られる |
 | `POST /api/payment-requests/:paymentRequestId/pay` | `payerAccountNumber` を受け取り、DB上の金額と残高で検証する。残高・取引・請求状態を一括更新し `{ paymentRequest }` を返す。同一支払者の再送は更新せず既存の結果を返す。72時間を過ぎた請求は 410 で断る |
 | `POST /api/payment-requests/:paymentRequestId/reissue` | `requesterAccountNumber` を受け取り、期限切れの請求を作り直して新しい `{ paymentRequest }` を返す |
 | `GET /api/request-notices?requesterAccountNumber=番号` | 請求した人がまだ見ていない通知を `{ notices }` で返す |
