@@ -1,4 +1,4 @@
-const soundUrl = `${import.meta.env.BASE_URL}provided/transfer-complete.mp3`;
+const soundUrl = `${import.meta.env.BASE_URL}sounds/transfer-complete.mp3`;
 
 let audioContext;
 let soundBuffer;
