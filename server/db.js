@@ -10,7 +10,7 @@ import { validateAmount } from '../src/utils.js';
 import { seedBanks, seedUsers } from './seed.js';
 
 // テーブルの形を変えたら 1 増やす。次の起動時に、古い DB がダミーデータで作り直される
-const SCHEMA_VERSION = 7;
+const SCHEMA_VERSION = 8;
 
 // 請求リンクの期限。48時間で「まだ払われていない」と知らせ、72時間で無効にする。
 // 動作確認で短くしたいときは、.env に REQUEST_HOUR_MS=1000 と書く(1時間を1秒にする)
@@ -58,7 +58,9 @@ const CREATE_TABLES = `
     paidAt                 TEXT,                                           -- 支払い日時(未払い時は NULL)
     reissuedAs             TEXT REFERENCES paymentRequests(paymentRequestId), -- 再発行した先の請求ID
     reminderSeenAt         TEXT,                                           -- 48時間の通知を見た日時
-    expirySeenAt           TEXT                                            -- 72時間(期限切れ)の通知を見た日時
+    expirySeenAt           TEXT,                                           -- 72時間(期限切れ)の通知を見た日時
+    reminderHiddenAt       TEXT,                                           -- 48時間バナーを非表示にした日時
+    expiryHiddenAt         TEXT                                            -- 72時間バナーを非表示にした日時
   );
 `;
 
@@ -321,9 +323,10 @@ export function reissuePaymentRequest({ paymentRequestId, requesterAccountNumber
 
 // 通知の種類と、見たことを書いておく列
 const NOTICE_COLUMNS = { reminder: 'reminderSeenAt', expired: 'expirySeenAt' };
+const HIDDEN_COLUMNS = { reminder: 'reminderHiddenAt', expired: 'expiryHiddenAt' };
 
-/** 請求した人にまだ見せていない通知。48時間と72時間の両方を過ぎていたら、72時間の方だけを返す */
-export function getRequestNotices(requesterAccountNumber) {
+/** 非表示でない通知。既定は未確認のみ、includeSeen なら確認済みバナーも返す。72時間経過後は期限切れのみ。 */
+export function getRequestNotices(requesterAccountNumber, { includeSeen = false } = {}) {
   return db
     .prepare(
       `SELECT * FROM paymentRequests
@@ -334,17 +337,32 @@ export function getRequestNotices(requesterAccountNumber) {
     .flatMap((row) => {
       const { isExpired, isReminderDue } = getDeadline(row);
       const kind = isExpired ? 'expired' : isReminderDue ? 'reminder' : null;
-      if (!kind || row[NOTICE_COLUMNS[kind]] !== null) return [];
-      return [{ kind, paymentRequestId: row.paymentRequestId, amount: row.amount, message: row.message }];
+      if (!kind || row[HIDDEN_COLUMNS[kind]] !== null) return [];
+      const seen = row[NOTICE_COLUMNS[kind]] !== null;
+      if (!includeSeen && seen) return [];
+      return [{ kind, paymentRequestId: row.paymentRequestId, amount: row.amount, message: row.message, seen }];
     });
 }
 
-/** 通知を見たことを記録する(次からは出さない) */
-export function markNoticeSeen({ paymentRequestId, requesterAccountNumber, kind }) {
+/** 確認済みを記録する。hide のときだけ同じ種類のバナーも非表示にする。 */
+export function markNoticeSeen({ paymentRequestId, requesterAccountNumber, kind, hide = false }) {
   if (!Object.hasOwn(NOTICE_COLUMNS, kind)) throw new PaymentRequestError('通知の種類が正しくありません。');
-  getOwnPaymentRequest(paymentRequestId, requesterAccountNumber);
-  db.prepare(`UPDATE paymentRequests SET ${NOTICE_COLUMNS[kind]} = ? WHERE paymentRequestId = ?`)
-    .run(new Date().toISOString(), paymentRequestId);
+  transaction(() => {
+    const request = getOwnPaymentRequest(paymentRequestId, requesterAccountNumber);
+    // 期限・入金・再発行の状態が変わった古い通知は更新しない。
+    if (request.status === 'paid' || request.isReissued ||
+        !(kind === 'expired' ? request.isExpired : request.isReminderDue)) return;
+    const seen = NOTICE_COLUMNS[kind];
+    const hidden = HIDDEN_COLUMNS[kind];
+    const now = new Date().toISOString();
+    if (hide) {
+      db.prepare(`UPDATE paymentRequests SET ${seen} = COALESCE(${seen}, ?), ${hidden} = COALESCE(${hidden}, ?) WHERE paymentRequestId = ?`)
+        .run(now, now, paymentRequestId);
+    } else {
+      db.prepare(`UPDATE paymentRequests SET ${seen} = COALESCE(${seen}, ?) WHERE paymentRequestId = ?`)
+        .run(now, paymentRequestId);
+    }
+  });
 }
 
 /** 1件の請求に対する支払い。残高・取引・請求状態を同時に更新する。 */
@@ -394,6 +412,16 @@ if (version === 6) {
       ALTER TABLE paymentRequests ADD COLUMN reminderSeenAt TEXT;
       ALTER TABLE paymentRequests ADD COLUMN expirySeenAt TEXT;
       PRAGMA user_version = 7;
+    `);
+  });
+}
+if (version === 6 || version === 7) {
+  // 7 → 8 は通知の非表示日時だけ追加し、既存の請求・残高・通知確認履歴を残す。
+  transaction(() => {
+    db.exec(`
+      ALTER TABLE paymentRequests ADD COLUMN reminderHiddenAt TEXT;
+      ALTER TABLE paymentRequests ADD COLUMN expiryHiddenAt TEXT;
+      PRAGMA user_version = 8;
     `);
   });
 } else if (version !== SCHEMA_VERSION) {

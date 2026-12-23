@@ -102,7 +102,7 @@ export default function RequestStatusCard({
       ? '再発行済み'
       : isExpired
         ? '期限切れ'
-        : '未払い';
+        : request.isReminderDue ? '未入金' : '未払い';
   const badgeClass = isPaid
     ? 'request-status-card-badge request-status-card-badge-paid'
     : isExpired
@@ -167,7 +167,7 @@ export default function RequestStatusCard({
                   ? '再発行済み'
                   : isExpired
                     ? '有効期限切れ'
-                    : '支払い待ち'}
+                    : request.isReminderDue ? '入金未確認' : '支払い待ち'}
             </span>
           </div>
 
