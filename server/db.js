@@ -403,14 +403,14 @@ export function transfer({ requestId, fromAccountNumber, toAccountNumber, amount
         done.fromAccountNumber === fromAccountNumber &&
         done.toAccountNumber === toAccountNumber &&
         done.amount === amount;
-      if (!same) throw new TransferError('送金の内容が正しくありません');
+      if (!same) throw new TransferError('送金の内容が正しくありません。');
       return;
     }
 
     const from = getUser(fromAccountNumber);
     const to = getUser(toAccountNumber);
-    if (!from || !to) throw new TransferError('ユーザが見つかりません');
-    if (from.accountNumber === to.accountNumber) throw new TransferError('自分には送金できません');
+    if (!from || !to) throw new TransferError('ユーザーが見つかりません。');
+    if (from.accountNumber === to.accountNumber) throw new TransferError('自分には送金できません。');
 
     // 画面でも同じチェックをするが、画面を通らずに送られることもあるので必ずここでも調べる
     const { error } = validateAmount(String(amount), from.availableBalance);
@@ -635,7 +635,7 @@ export function getRequestNotices(requesterAccountNumber, { includeSeen = false 
 
 /** 確認済みを記録する。hide のときだけ同じ種類のバナーも非表示にする。 */
 export function markNoticeSeen({ paymentRequestId, requesterAccountNumber, kind, hide = false }) {
-  if (!Object.hasOwn(NOTICE_COLUMNS, kind)) throw new PaymentRequestError('通知の種類が正しくありません。');
+  if (!Object.hasOwn(NOTICE_COLUMNS, kind)) throw new PaymentRequestError('お知らせの種類が正しくありません。');
   transaction(() => {
     const request = getOwnPaymentRequest(paymentRequestId, requesterAccountNumber);
     // 期限・入金・再発行の状態が変わった古い通知は更新しない。
@@ -704,7 +704,7 @@ export class SplitError extends Error {
 /** 割り勘を作る。1人分の金額はサーバーで計算する。残高は変わらない */
 export function createSplit({ name, totalAmount, peopleCount, organizerAccountNumber }) {
   const trimmedName = typeof name === 'string' ? name.trim() : '';
-  if (!trimmedName || trimmedName.length > 30) throw new SplitError('名前は1〜30文字で入力してください。');
+  if (!trimmedName || trimmedName.length > 30) throw new SplitError('割り勘の名前は1〜30文字で入力してください。');
   if (totalAmount > MAX_AMOUNT) throw new SplitError(`合計金額の上限は${formatYen(MAX_AMOUNT)}です。`);
   const result = calculateSplit(totalAmount, peopleCount);
   if (!result) throw new SplitError('合計金額と人数を確認してください。');
@@ -909,7 +909,7 @@ export function getTransactionHistory(accountNumber) {
         title: row.splitName ?? '',
         message: row.message ?? '',
         status: 'completed',
-        statusLabel: '支払済み',
+        statusLabel: '支払い済み',
         statusTone: 'completed',
         isSettled: true,
         isInProgress: false,
@@ -971,7 +971,7 @@ export function getTransactionHistory(accountNumber) {
           title: '',
           message: row.message ?? '',
           status: 'paid',
-          statusLabel: '支払済み',
+          statusLabel: '支払い済み',
           statusTone: 'completed',
           isSettled: true,
           isInProgress: false,
@@ -998,7 +998,7 @@ export function getTransactionHistory(accountNumber) {
           title: '',
           message: row.message ?? '',
           status: 'completed',
-          statusLabel: '受取完了',
+          statusLabel: '受け取り完了',
           statusTone: 'completed',
           isSettled: true,
           isInProgress: false,
@@ -1076,7 +1076,7 @@ export function getTransactionHistory(accountNumber) {
     const isCancelled = Boolean(row.cancelledAt);
     const isExpired = !isCancelled && row.expiresAt <= now;
     const status = isCancelled ? 'cancelled' : isExpired ? 'expired' : 'pending';
-    const statusLabel = isCancelled ? '取消済み' : isExpired ? '期限切れ' : '受け取り待ち';
+    const statusLabel = isCancelled ? '取り消し済み' : isExpired ? '期限切れ' : '受け取り待ち';
     const statusTone = status === 'pending' ? 'active' : 'inactive';
     items.push({
       id: `transfer-link:${row.transferLinkId}`,
@@ -1120,9 +1120,9 @@ export function getTransactionHistory(accountNumber) {
       direction: isFull || (isExpired && hasCollected) ? 'in' : 'none',
       amount: isFull || (isExpired && hasCollected) ? split.collectedAmount : split.totalAmount,
       title: split.name,
-      message: `1人 ${split.amountPerPerson}円 × ${split.peopleCount}人(自分を含む)`,
+      message: `1人 ${formatYen(split.amountPerPerson)} × ${split.peopleCount}人（自分を含む）`,
       status: isFull ? 'completed' : isExpired ? 'expired' : 'pending',
-      statusLabel: isFull ? '集金完了' : isExpired ? `期限切れ(${progress})` : `集金中(${progress})`,
+      statusLabel: isFull ? '集金完了' : isExpired ? `期限切れ（${progress}）` : `集金中（${progress}）`,
       statusTone: isFull ? 'completed' : isExpired ? 'inactive' : 'active',
       isSettled: isFull || (isExpired && hasCollected),
       isInProgress: !isFull && !isExpired,

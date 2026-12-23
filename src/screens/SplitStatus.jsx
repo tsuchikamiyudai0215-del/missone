@@ -20,10 +20,10 @@ function SplitStatusScreen({ splitId }) {
 
   return (
     <main className="screen split">
-      <Link to="/request-history" className="split-back">‹ 請求履歴</Link>
+      <Link to="/request-history" className="split-back">‹ 取引履歴</Link>
       {!split && (error
         ? <SplitResult title="割り勘を表示できません" message={error.message} />
-        : <p role="status">読み込み中…</p>)}
+        : <p role="status">割り勘を読み込んでいます…</p>)}
       {split && (
         <>
           <h1>{split.name}</h1>

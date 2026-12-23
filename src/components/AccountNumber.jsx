@@ -15,8 +15,8 @@ export default function AccountNumber({ user }) {
           strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M3 9 12 4l9 5H3ZM6 12v5m6-5v5m6-5v5M3 20h18" />
         </svg>
-        <span className="account-number-branch-label">支店名</span>
-        <span className="account-number-branch-name">{user?.branchName || '未登録'}</span>
+        <span className="account-number-branch-label">銀行・支店</span>
+        <span className="account-number-branch-name">{[user?.bankName, user?.branchName].filter(Boolean).join(' ') || '未登録'}</span>
       </div>
       <div className="account-number-row">
         <span>口座番号</span>

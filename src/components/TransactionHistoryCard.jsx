@@ -5,7 +5,7 @@ import './TransactionHistoryCard.css';
 
 const CATEGORY_LABELS = {
   transfer: '送金',
-  receive: '受取',
+  receive: '受け取り',
   request: '請求',
   split: '割り勘',
 };

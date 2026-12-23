@@ -77,7 +77,7 @@ export default function RequestNotifications({ accountNumber }) {
       setPopupKeys(keys => keys.filter(key => !succeeded.has(key)));
       await refreshRef.current?.(true);
       if (failed) {
-        setError('通知を更新できませんでした。もう一度お試しください。');
+        setError('お知らせを更新できませんでした。もう一度お試しください。');
         return;
       }
       if (go) {
@@ -110,7 +110,7 @@ export default function RequestNotifications({ accountNumber }) {
           </div>
         );
       })}
-      {loadError && <p className="request-notifications-error" role="status">通知を取得できませんでした。自動で再取得します。</p>}
+      {loadError && <p className="request-notifications-error" role="status">お知らせを取得できませんでした。自動で再取得します。</p>}
       {!hasPopup && error && <p className="request-notifications-error" role="alert">{error}</p>}
 
       <dialog ref={dialogRef} className="request-notifications-dialog" aria-labelledby="request-notifications-title" onCancel={event => { event.preventDefault(); acknowledge(popupNotices); }}>

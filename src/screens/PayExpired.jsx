@@ -49,7 +49,7 @@ export default function PayExpired() {
       <div className="pay-expired__card">
 
         <span className="pay-expired__badge">
-          {expired ? 'EXPIRED' : 'CHECK'}
+          {expired ? '期限切れ' : '確認'}
         </span>
 
         <h1 id="expired-title" className="pay-expired__title">
@@ -66,7 +66,7 @@ export default function PayExpired() {
 
         {expiredAtText && (
           <p className="pay-expired__meta">
-            期限日時: {expiredAtText}
+            有効期限：{expiredAtText}
           </p>
         )}
 

@@ -133,7 +133,7 @@ function TransferLinkScreen({ transferLinkId, receive, refreshUsers }) {
       {link ? (
         <TransferLinkCard link={link} />
       ) : (
-        !loadError && <p role="status">送金情報を取得しています…</p>
+        !loadError && <p role="status">送金情報を読み込んでいます…</p>
       )}
 
       {closedNote && (
@@ -187,8 +187,8 @@ function TransferLinkScreen({ transferLinkId, receive, refreshUsers }) {
             disabled={busy}
           >
             {busy
-              ? '受け取り情報を保存しています…'
-              : `${formatYen(link.amount)} を受け取る`}
+              ? '受け取っています…'
+              : `${formatYen(link.amount)}を受け取る`}
           </button>
         )
       )}

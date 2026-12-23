@@ -8,7 +8,7 @@ import './UserName.css';
 export default function UserName({ user }) {
   return (
     <div className="user-name">
-      <span className="user-name-label">USER NAME</span>
+      <span className="user-name-label">ユーザー名</span>
       <span className="user-name-text">{user?.name || 'ユーザー名未設定'}</span>
     </div>
   );
