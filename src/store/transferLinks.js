@@ -23,6 +23,7 @@ async function request(url, options) {
   return data;
 }
 
+/** 自分が作った送金リンクの一覧(新しい順)。今はどの画面にも出していない。履歴の画面に出すときに使う */
 export async function listTransferLinks(signal) {
   const { transferLinks } = await request(API, { signal });
   return transferLinks;
