@@ -15,6 +15,9 @@
 //   /pay/番号/expired   → リンク無効(72時間を過ぎたとき)
 //   /request-history    → 請求の履歴
 //   /request-status/番号 → 請求 1 件の支払い状況
+//   /split              → 割り勘を作る
+//   /split/番号         → 割り勘のリンク(作った人にはリンクの表示、他の人には支払い画面)
+//   /split/番号/status  → 割り勘の支払い状況(作った人だけ)
 //
 // 画面を移動するときは、部品の中で useNavigate() を使う。
 //   const navigate = useNavigate();
@@ -37,6 +40,9 @@ import PayComplete from './screens/PayComplete.jsx';
 import PayExpired from './screens/PayExpired.jsx';
 import RequestHistory from './screens/RequestHistory.jsx';
 import RequestStatus from './screens/RequestStatus.jsx';
+import SplitCreate from './screens/SplitCreate.jsx';
+import Split from './screens/Split.jsx';
+import SplitStatus from './screens/SplitStatus.jsx';
 
 export default function App() {
   return (
@@ -54,6 +60,9 @@ export default function App() {
       <Route path="/pay/:requestId/complete" element={<PayComplete />} />
       <Route path="/pay/:requestId/expired" element={<PayExpired />} />
       <Route path="/request-history" element={<RequestHistory />} />
+      <Route path="/split" element={<SplitCreate />} />
+      <Route path="/split/:splitId" element={<Split />} />
+      <Route path="/split/:splitId/status" element={<SplitStatus />} />
       <Route path="/request-status/:requestId" element={<RequestStatus />} />
       {/* 知らない URL はホームに戻す */}
       <Route path="*" element={<Navigate to="/" replace />} />

@@ -5,6 +5,22 @@ export function formatYen(amount) {
   return `${amount.toLocaleString('ja-JP')}円`;
 }
 
+/** 割り勘に入れられる人数(作る人を含む) */
+export const SPLIT_MIN_PEOPLE = 2;
+export const SPLIT_MAX_PEOPLE = 50;
+
+/**
+ * 割り勘の1人分を計算する(画面・サーバー共通)。端数は切り捨て、余りは作った人が持つ。
+ * 計算できないときは null を返す。
+ */
+export function calculateSplit(totalAmount, peopleCount) {
+  if (!Number.isSafeInteger(totalAmount) || !Number.isSafeInteger(peopleCount)) return null;
+  if (peopleCount < SPLIT_MIN_PEOPLE || peopleCount > SPLIT_MAX_PEOPLE || totalAmount < peopleCount) return null;
+  const slotCount = peopleCount - 1; // 作った人の分を除いた、払ってもらう人数
+  const amountPerPerson = Math.floor(totalAmount / peopleCount);
+  return { slotCount, amountPerPerson, organizerAmount: totalAmount - amountPerPerson * slotCount };
+}
+
 /** 入力金額が1円以上・残高以下の整数かをチェックする(画面・サーバー共通)。 */
 export function validateAmount(input, balance) {
   if (input === '') return { amount: null, error: '' };

@@ -79,7 +79,7 @@ export async function markNoticeSeen({ paymentRequestId, kind }, requesterAccoun
   if (!response.ok) throw new Error('お知らせを確認済みにできませんでした。');
 }
 
-const deadlineFormatter = new Intl.DateTimeFormat('ja-JP', {
+export const deadlineFormatter = new Intl.DateTimeFormat('ja-JP', {
   month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit',
 });
 

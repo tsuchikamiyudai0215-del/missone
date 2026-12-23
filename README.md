@@ -17,6 +17,17 @@
 | 支払い | `/pay/:requestId` | 請求IDから内容を取得し、支払う |
 | 支払い完了 | `/pay/:requestId/complete` | DBの支払い結果を確認する |
 | 請求履歴・支払い状況 | `/request-history`、`/request-status/:requestId` | 自分の請求一覧・詳細を表示する |
+| 割り勘作成 | `/split` | 名前・合計金額・人数から1人分を計算し、リンクを1つ作る |
+| 割り勘リンク | `/split/:splitId` | 作った人にはリンクを、他の人には1人分の支払い画面を表示する |
+| 割り勘の状況 | `/split/:splitId/status` | 誰が払ったかと、あと何人かを表示する(作った人だけ) |
+
+### 割り勘のルール
+
+- 1つのリンクに「人数 − 1」人分の枠がある(作った人の分は除く)。全員が払うと、自動で締め切る
+- 1人分は端数を切り捨て、余りは作った人が持つ
+- 同じ人は1回だけ払える。作った人は払えない
+- 72時間を過ぎると、残りの枠は払えなくなる
+- 誰が払うかは決めないので、まだ払っていない人の名前は分からない(「あと1人」と表示する)
 
 ### 送金のルール
 
@@ -156,6 +167,10 @@ npm run db:demo
 | `GET /api/payment-requests` | 自分が作った請求の一覧を `{ paymentRequests }` で返す。再発行済みの古い請求は含めず、`reissueCount` に回数を付ける。古い請求は、詳細の `previousRequests` で見られる |
 | `POST /api/payment-requests/:paymentRequestId/pay` | `payerAccountNumber` を受け取り、DB上の金額と残高で検証する。残高・取引・請求状態を一括更新し `{ paymentRequest }` を返す。同一支払者の再送は更新せず既存の結果を返す。72時間を過ぎた請求は 410 で断る |
 | `POST /api/payment-requests/:paymentRequestId/reissue` | `requesterAccountNumber` を受け取り、期限切れの請求を作り直して新しい `{ paymentRequest }` を返す |
+| `GET /api/splits` | 自分が作った割り勘の一覧を `{ splits }` で返す |
+| `POST /api/splits` | `name`, `totalAmount`, `peopleCount`(作る人を含む)から割り勘を作り、`{ split }` を返す |
+| `GET /api/splits/:splitId` | `{ split }` を返す。`status` は `open` / `full`(全員支払い済み) / `expired`。払った人の一覧 `payments` は作った人にだけ返す |
+| `POST /api/splits/:splitId/pay` | 1人分を払う。同じ人の再送は更新せず既存の結果を返す。満員は 409、期限切れは 410 で断る |
 | `GET /api/request-notices?requesterAccountNumber=番号` | 請求した人がまだ見ていない通知を `{ notices }` で返す |
 | `POST /api/request-notices/:paymentRequestId/seen` | `requesterAccountNumber` と `kind`(`reminder` / `expired`)を受け取り、通知を見たことにする |
 
@@ -170,6 +185,8 @@ npm run db:demo
 | 取引情報 `transfers` | 送金 ID | 受付番号・金額・日時・送金元・送金先・メッセージ |
 | 銀行 `banks` | 銀行コード | 銀行名 |
 | 請求情報 `paymentRequests` | 請求 ID | 請求金額・メッセージ・請求者の口座番号・請求作成日時・支払者の口座番号・対応する送金取引 ID・支払い日時・再発行先請求 ID |
+| 割り勘 `splits` | 割り勘 ID | 名前・合計金額・人数・1人分の金額・作った人の口座番号・作成日時 |
+| 割り勘の支払い `splitPayments` | 割り勘 ID と払った人の口座番号の組 | 対応する送金取引 ID・支払い日時。1行が埋まった枠1つ |
 
 人・フレンド・残高・銀行を変えるときは `server/seed.js` を直す。**名前や番号は、必ず架空のものにする。**
 

@@ -6,7 +6,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { validateAmount } from '../src/utils.js';
+import { calculateSplit, validateAmount } from '../src/utils.js';
 import { seedBanks, seedFriends, seedUsers } from './seed.js';
 
 // テーブルの形を変えたら 1 増やす。次の起動時に、古い DB がダミーデータで作り直される
@@ -99,6 +99,8 @@ function transaction(work) {
 export function resetData() {
   transaction(() => {
     db.exec(`
+      DROP TABLE IF EXISTS splitPayments;
+      DROP TABLE IF EXISTS splits;
       DROP TABLE IF EXISTS transferLinks;
       DROP TABLE IF EXISTS friends;
       DROP TABLE IF EXISTS requestPayments;
@@ -108,6 +110,7 @@ export function resetData() {
     `);
     db.exec(CREATE_TABLES);
     createFriendsTable();
+    createSplitTables();
     createTransferLinksTable();
     addMissingSeedData();
     db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
@@ -124,6 +127,30 @@ function createFriendsTable() {
       friendAccountNumber TEXT NOT NULL REFERENCES users(accountNumber) ON DELETE CASCADE,  -- 友達
       PRIMARY KEY (accountNumber, friendAccountNumber),
       CHECK (accountNumber <> friendAccountNumber)
+    );
+  `);
+}
+
+/** 割り勘の表がなければ作る。フレンドと同じく別の表なので、今までのデータは消えない */
+function createSplitTables() {
+  db.exec(`
+    -- 割り勘(主キー: 割り勘ID)。リンクは1つで、peopleCount - 1 人分の枠がある
+    CREATE TABLE IF NOT EXISTS splits (
+      splitId                TEXT PRIMARY KEY NOT NULL,                      -- 割り勘ID
+      name                   TEXT NOT NULL,                                  -- 名前(例: 忘年会)
+      totalAmount            INTEGER NOT NULL CHECK (totalAmount > 0),       -- 合計金額
+      peopleCount            INTEGER NOT NULL CHECK (peopleCount >= 2),      -- 人数(作った人を含む)
+      amountPerPerson        INTEGER NOT NULL CHECK (amountPerPerson > 0),   -- 1人分の金額
+      organizerAccountNumber TEXT NOT NULL REFERENCES users(accountNumber),  -- 作った人(幹事)の口座番号
+      createdAt              TEXT NOT NULL                                   -- 作成日時
+    );
+    -- 割り勘の支払い(主キー: 割り勘と払った人の組)。1行が埋まった枠1つ。同じ人は2回払えない
+    CREATE TABLE IF NOT EXISTS splitPayments (
+      splitId            TEXT NOT NULL REFERENCES splits(splitId),               -- 割り勘ID
+      payerAccountNumber TEXT NOT NULL REFERENCES users(accountNumber),          -- 払った人の口座番号
+      transferId         INTEGER NOT NULL UNIQUE REFERENCES transfers(transferId), -- 対応する送金ID
+      paidAt             TEXT NOT NULL,                                          -- 支払い日時
+      PRIMARY KEY (splitId, payerAccountNumber)
     );
   `);
 }
@@ -665,6 +692,111 @@ export function payPaymentRequest({ paymentRequestId, payerAccountNumber }) {
   });
 }
 
+/** 割り勘で画面に見せてよいエラー */
+export class SplitError extends Error {
+  constructor(message, status = 400) {
+    super(message);
+    this.status = status;
+  }
+}
+
+/** 割り勘を作る。1人分の金額はサーバーで計算する。残高は変わらない */
+export function createSplit({ name, totalAmount, peopleCount, organizerAccountNumber }) {
+  const trimmedName = typeof name === 'string' ? name.trim() : '';
+  if (!trimmedName || trimmedName.length > 30) throw new SplitError('名前は1〜30文字で入力してください。');
+  const result = calculateSplit(totalAmount, peopleCount);
+  if (!result) throw new SplitError('合計金額と人数を確認してください。');
+  if (!getUser(organizerAccountNumber)) throw new SplitError('ユーザーが見つかりません。');
+
+  const splitId = randomUUID();
+  db.prepare(
+    `INSERT INTO splits (splitId, name, totalAmount, peopleCount, amountPerPerson, organizerAccountNumber, createdAt)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+  ).run(splitId, trimmedName, totalAmount, peopleCount, result.amountPerPerson, organizerAccountNumber, new Date().toISOString());
+  return getSplit(splitId, organizerAccountNumber);
+}
+
+/** 割り勘 1 件(なければ null)。誰が払ったかの一覧(payments)は、作った人にだけ返す */
+export function getSplit(splitId, viewerAccountNumber) {
+  const split = db
+    .prepare(
+      `SELECT splits.*, users.name AS organizerName, users.icon AS organizerIcon
+       FROM splits JOIN users ON users.accountNumber = splits.organizerAccountNumber
+       WHERE splits.splitId = ?`,
+    )
+    .get(splitId);
+  if (!split) return null;
+  const { organizerName, organizerIcon, ...row } = split;
+  const payments = db
+    .prepare(
+      `SELECT splitPayments.payerAccountNumber AS accountNumber, users.name, users.icon, splitPayments.paidAt
+       FROM splitPayments JOIN users ON users.accountNumber = splitPayments.payerAccountNumber
+       WHERE splitPayments.splitId = ?
+       ORDER BY splitPayments.transferId`,
+    )
+    .all(splitId);
+
+  const { slotCount, organizerAmount } = calculateSplit(row.totalAmount, row.peopleCount);
+  const expiresAtMs = Date.parse(row.createdAt) + EXPIRE_AFTER;
+  const isFull = payments.length >= slotCount;
+  const isExpired = !isFull && Date.now() >= expiresAtMs;
+  const isOrganizer = row.organizerAccountNumber === viewerAccountNumber;
+  return {
+    ...row,
+    slotCount,
+    organizerAmount,
+    organizer: { accountNumber: row.organizerAccountNumber, name: organizerName, icon: organizerIcon },
+    isOrganizer,
+    paidCount: payments.length,
+    collectedAmount: payments.length * row.amountPerPerson,
+    myPaidAt: payments.find((payment) => payment.accountNumber === viewerAccountNumber)?.paidAt ?? null,
+    status: isFull ? 'full' : isExpired ? 'expired' : 'open',
+    expiresAt: new Date(expiresAtMs).toISOString(),
+    ...(isOrganizer ? { payments } : {}),
+  };
+}
+
+/** ある人が作った割り勘の一覧(新しい順) */
+export function getSplits(organizerAccountNumber) {
+  return db
+    .prepare('SELECT splitId FROM splits WHERE organizerAccountNumber = ? ORDER BY createdAt DESC, rowid DESC')
+    .all(organizerAccountNumber)
+    .map(({ splitId }) => getSplit(splitId, organizerAccountNumber));
+}
+
+/** 割り勘の1人分を払う。空き枠の確認・残高・取引・枠を埋めるのを1セットで行うので、枠より多くは払えない */
+export function paySplit({ splitId, payerAccountNumber }) {
+  return transaction(() => {
+    const split = getSplit(splitId, payerAccountNumber);
+    if (!split) throw new SplitError('割り勘が見つかりません。', 404);
+    // 同じ人からの再送は、支払い済みとして返す。残高は二度変更しない
+    if (split.myPaidAt) return split;
+    if (split.isOrganizer) throw new SplitError('自分が作った割り勘には支払えません。');
+    if (split.status === 'full') throw new SplitError('この割り勘は全員支払い済みです。', 409);
+    if (split.status === 'expired') throw new SplitError('この割り勘のリンクは期限切れです。', 410);
+
+    const payer = getUser(payerAccountNumber);
+    const organizer = getUser(split.organizerAccountNumber);
+    if (!payer || !organizer) throw new SplitError('ユーザーが見つかりません。');
+    const { error } = validateAmount(String(split.amountPerPerson), payer.availableBalance);
+    if (error) throw new SplitError(error);
+    if (!Number.isSafeInteger(organizer.balance + split.amountPerPerson)) throw new SplitError('受取先の残高上限を超えています。');
+
+    const paidAt = new Date().toISOString();
+    const transferId = recordTransfer({
+      requestId: randomUUID(),
+      amount: split.amountPerPerson,
+      createdAt: paidAt,
+      fromAccountNumber: payer.accountNumber,
+      toAccountNumber: organizer.accountNumber,
+      message: split.name,
+    });
+    db.prepare('INSERT INTO splitPayments (splitId, payerAccountNumber, transferId, paidAt) VALUES (?, ?, ?, ?)')
+      .run(splitId, payer.accountNumber, transferId, paidAt);
+    return getSplit(splitId, payerAccountNumber);
+  });
+}
+
 const version = db.prepare('PRAGMA user_version').get().user_version;
 if (version === 6) {
   // 6 → 7 は項目が増えただけなので、今までの残高や請求を残したまま足す
@@ -691,5 +823,6 @@ if (version === 6 || version === 7) {
   resetData();
 }
 createFriendsTable();
+createSplitTables();
 createTransferLinksTable();
 transaction(addMissingSeedData);
