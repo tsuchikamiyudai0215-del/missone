@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { useUsers } from '../store/UsersContext.jsx';
 import { getPaymentRequest, payPaymentRequest } from '../store/paymentRequests.js';
+import { prepareTransferCompleteSound } from '../store/transferCompleteSound.js';
 import UserIcon from '../components/UserIcon.jsx';
 import './Pay.css';
 
@@ -160,6 +161,9 @@ const confirmPay = async () => {
   setSubmitting(true);
   setError(null);
 
+  // 完了画面で鳴らす音を、ボタンを押したこの瞬間に準備する(後からだとブラウザに止められる)
+  prepareTransferCompleteSound();
+
   try {
     const saved = await payPaymentRequest(
       paymentRequestId,
@@ -170,7 +174,7 @@ const confirmPay = async () => {
 
     navigate(
       `/pay/${encodeURIComponent(saved.paymentRequestId)}/complete`,
-      { replace: true }
+      { state: { playCompletionSound: true }, replace: true }
     );
   } catch (err) {
     setError(
@@ -191,7 +195,7 @@ const confirmPay = async () => {
       ) {
         navigate(
           `/pay/${encodeURIComponent(paymentRequestId)}/complete`,
-          { replace: true }
+          { state: { playCompletionSound: true }, replace: true }
         );
       }
     } catch {
