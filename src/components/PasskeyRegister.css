@@ -1,4 +1,4 @@
-.passkey-register button {
+.passkey-register > button {
   display: block;
   width: 100%;
   min-height: 48px;
@@ -12,7 +12,7 @@
   cursor: pointer;
 }
 
-.passkey-register p {
+.passkey-register > [role='alert'] {
   color: var(--color-error);
   font-size: var(--font-m);
 }
@@ -22,4 +22,17 @@
   color: var(--color-sub-text);
   font-size: var(--font-m);
   text-align: center;
+}
+
+.passkey-register > .passkey-register-remove {
+  width: auto;
+  min-height: 0;
+  margin: 0 auto;
+  padding: var(--space-s) var(--space);
+  border: 0;
+  background: none;
+  color: var(--color-sub-text);
+  font-size: var(--font-m);
+  font-weight: 400;
+  text-decoration: underline;
 }

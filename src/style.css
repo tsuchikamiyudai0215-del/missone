@@ -37,6 +37,11 @@
   box-sizing: border-box;
 }
 
+/* スクロールバーの場所をいつも空けておく(長い画面と短い画面を行き来しても、横にずれない) */
+html {
+  scrollbar-gutter: stable;
+}
+
 body {
   margin: 0;
   background: #e9ecef; /* スマホの幅の外側 */
@@ -60,6 +65,16 @@ body {
 .screen h1 {
   margin: 0 0 var(--space);
   font-size: 20px;
+}
+
+/* 「読み込んでいます…」の文字。すぐ終わるときは出さない(一瞬だけ出て、ちらつくため) */
+.loading-text {
+  animation: loading-text-show 0s .4s both;
+}
+
+@keyframes loading-text-show {
+  from { visibility: hidden; }
+  to { visibility: visible; }
 }
 
 /* 未実装の場所の目印(components/Todo.jsx) */

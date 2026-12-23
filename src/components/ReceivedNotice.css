@@ -1,0 +1,83 @@
+/* 下のタブと同じで、ポップアップ(z-index 9999 以上)の1つ下に出す */
+.received-notice {
+  position: fixed;
+  top: calc(12px + env(safe-area-inset-top));
+  left: 50%;
+  z-index: 9998;
+  display: flex;
+  align-items: center;
+  width: calc(100% - 24px);
+  max-width: 406px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-bg);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--color-text) 18%, transparent);
+  transform: translateX(-50%);
+  animation: received-notice-show .35s cubic-bezier(.32, .72, 0, 1);
+}
+
+@keyframes received-notice-show {
+  from { opacity: 0; transform: translate(-50%, -24px); }
+}
+
+.received-notice button {
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.received-notice button:focus-visible {
+  outline: 2px solid var(--color-main-dark);
+  outline-offset: -2px;
+  border-radius: var(--radius);
+}
+
+.received-notice-open {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 12px 0 12px 14px;
+  text-align: left;
+}
+
+.received-notice-mark {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--color-success) 13%, var(--color-bg));
+  color: var(--color-success);
+}
+
+.received-notice-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  font-size: var(--font-m);
+}
+
+.received-notice-text span {
+  overflow: hidden;
+  color: var(--color-sub-text);
+  font-size: var(--font-s);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.received-notice .received-notice-close {
+  flex-shrink: 0;
+  width: 44px;
+  min-height: 44px;
+  color: var(--color-sub-text);
+  font-size: 20px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .received-notice { animation: none; }
+}

@@ -40,6 +40,11 @@ export async function registerPasskey() {
   await call('/register', { challengeId, response });
 }
 
+/** ログイン中の人の顔・指紋の登録を解除する */
+export async function unregisterPasskey() {
+  await call('/unregister', {});
+}
+
 /** 顔・指紋でログインし、合鍵(トークン)を返す */
 export async function loginWithPasskey() {
   const { challengeId, options } = await call('/login-options', {});
