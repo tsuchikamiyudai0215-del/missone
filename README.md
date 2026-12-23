@@ -28,7 +28,6 @@
 
 ### これから作るもの
 
-- ログイン(今は自分が「山田 太郎」に固定。このまま一般公開はできない)
 
 ## 必要なもの
 
@@ -62,18 +61,26 @@ npm run dev
 保存するたびに画面が自動で更新されます。止めるときはターミナルで `Ctrl + C`。
 スマホ表示で確認するときは、Chrome のデベロッパーツールでスマホ表示に切り替えます。
 
-### 別の人として開く(動作確認用)
+### ログイン
 
-URL に `?user=u2` を付けると、その窓だけ別の人になります。窓を 2 つ並べると、送金が相手に届く様子を確認できます。
+最初にログイン画面が出ます。口座番号(7桁)とパスワード(数字4桁)を入れます。確認用のものは `server/seed.js` の `seedPasswords` にあります。
 
-| URL | 人 |
-|---|---|
-| http://localhost:5173/?user=u1 | 山田 太郎 |
-| http://localhost:5173/?user=u2 | 佐藤 花子 |
-| http://localhost:5173/?user=u3 | 鈴木 一郎 |
-| http://localhost:5173/?user=u4 | 高橋 美咲 |
+- ログインは **窓(タブ)ごと**。窓を 2 つ並べて別々の人でログインすると、送金が相手に届く様子を確認できる
+- 再読み込みしても残り、窓を閉じるか「ログアウト」を押すと終わる
+- ログインせずに請求リンクを開くと、ログインした後に支払い画面へ進む
+- 送金や支払いをするのは、サーバーが合鍵から判断した本人。画面から他人の口座番号を送っても断る
+- 他の人の残高は、サーバーが返さない
+- パスワードを 5 回続けて間違えると、1 分間ログインできない
 
-パスワードの確認はしていないので、ログインの代わりにはなりません。
+#### 顔・指紋でのログイン(Windows Hello など)
+
+1. 口座番号とパスワードでログインし、ホームの「顔・指紋を登録する」を押す
+2. 次からは、ログイン画面の「顔・指紋でログイン」だけで入れる
+
+- 登録したパソコンの Chrome で、`http://localhost:5173` を開いたときだけ使える。使えないパソコンではボタンが出ない
+- 顔や指紋のデータは、アプリにもサーバーにも届かない。保存するのは、確認用の公開鍵だけ
+
+サーバーの `/api` を呼ぶときは、`fetch` ではなく `src/store/session.js` の `apiFetch` を使います。
 
 ### データを最初に戻す
 
@@ -98,7 +105,6 @@ npm run db:reset
 
 - 画面を開いたとき・画面を移るたび・2 秒ごとに、サーバーから最新の残高を取る
 - データは各自のパソコンの中(`server/data.db`)にあり、メンバー同士では共有されない。Git にも上がらない
-- ユーザの一覧(残高など)は http://localhost:5173/api/users で見られる
 
 ### 送金の流れ
 
@@ -132,7 +138,9 @@ npm run db:reset
 
 | 依頼 | 内容 |
 |---|---|
-| `GET /api/users` | ユーザの一覧を返す |
+| `POST /api/login` | `accountNumber`, `password` を確かめて `{ token }` を返す。下の依頼には `Authorization: Bearer token` を付ける |
+| `POST /api/logout` | 合鍵を使えなくする |
+| `GET /api/users` | ユーザの一覧を返す。残高などは自分の分だけ |
 | `POST /api/transfers` | 送金する。`requestId`(受付番号), `fromAccountNumber`, `toAccountNumber`, `amount`, `message`(任意)を送る。成功すると、送金後のユーザの一覧を返す |
 | `POST /api/payment-requests` | `amount`, `message`, `requesterAccountNumber` から請求を作り、`{ paymentRequest }` を返す |
 | `GET /api/payment-requests/:paymentRequestId` | 請求IDから `{ paymentRequest }` を返す |
@@ -142,7 +150,7 @@ npm run db:reset
 | `GET /api/request-notices?requesterAccountNumber=番号` | 請求した人がまだ見ていない通知を `{ notices }` で返す |
 | `POST /api/request-notices/:paymentRequestId/seen` | `requesterAccountNumber` と `kind`(`reminder` / `expired`)を受け取り、通知を見たことにする |
 
-請求の結合テストは、`/?user=u1` で請求を作り、共有用リンクの末尾に `?user=u2` を付けて別のユーザーで開く。支払い後、`/?user=u1` に戻り請求履歴で支払い済みになったことを確認する。ローカルの開発用DBを使うため、別PCには共有リンクだけではデータが届かない。
+請求の結合テストは、窓を2つ開いて別々の人でログインし、片方で作った請求リンクをもう片方の窓で開いて支払う。最初の窓の請求状況で、支払済みになったことを確認する。ローカルの開発用DBを使うため、別PCには共有リンクだけではデータが届かない。
 
 ### データベース
 

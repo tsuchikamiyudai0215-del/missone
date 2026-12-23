@@ -1,0 +1,66 @@
+.login-form {
+  display: grid;
+  gap: var(--space);
+}
+
+.login-field {
+  display: grid;
+  gap: var(--space-s);
+}
+
+.login-field label {
+  font-size: var(--font-m);
+  font-weight: bold;
+}
+
+.login-field input {
+  width: 100%;
+  min-height: 52px;
+  padding: var(--space-s) var(--space);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 20px;
+  letter-spacing: 0.1em;
+}
+
+.login-field input:focus {
+  outline: 2px solid var(--color-main);
+  outline-offset: 1px;
+}
+
+.login-submit {
+  min-height: 48px;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--color-main);
+  color: var(--color-bg);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.login-submit:disabled {
+  background: var(--color-border);
+  color: var(--color-sub-text);
+  cursor: not-allowed;
+}
+
+.login-error {
+  margin: 0;
+  color: var(--color-error);
+  font-size: var(--font-m);
+}
+
+.login-passkey {
+  min-height: 48px;
+  border: 1px solid var(--color-main);
+  border-radius: var(--radius);
+  background: var(--color-bg);
+  color: var(--color-main);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}

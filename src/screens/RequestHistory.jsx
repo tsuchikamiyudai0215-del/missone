@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
+import { apiFetch } from '../store/session.js';
 import { useUsers } from '../store/UsersContext.jsx';
 import RequestStatusCard from '../components/RequestStatusCard.jsx';
 import './RequestHistory.css';
@@ -20,7 +21,7 @@ export default function RequestHistory() {
     let active = true;
     setStatus('loading');
 
-    fetch(`/api/payment-requests?requesterAccountNumber=${encodeURIComponent(accountNumber)}`, {
+    apiFetch(`/api/payment-requests?requesterAccountNumber=${encodeURIComponent(accountNumber)}`, {
       cache: 'no-store',
     })
       .then((response) => {

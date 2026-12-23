@@ -8,9 +8,6 @@
 //   '/provided/ファイル名.png' のように書く(Git には上がらない)
 // - 画面を再読み込みすると、残高などはこの初期値に戻る(DB はステップ9で検討)
 
-/** 今ログインしている(アプリを使っている)ユーザの ID */
-export const CURRENT_USER_ID = 'u1';
-
 export const users = [
   { id: 'u1', name: '山田 太郎', accountNumber: '1234567', balance: 50000, icon: '' },
   { id: 'u2', name: '佐藤 花子', accountNumber: '2345678', balance: 30000, icon: '' },

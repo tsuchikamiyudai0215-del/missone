@@ -1,5 +1,6 @@
 // 請求APIの窓口。ID・日時はサーバーが確定する。
 import { formatYen } from '../utils.js';
+import { apiFetch } from './session.js';
 
 // POST /api/payment-requests: { amount, message, requesterAccountNumber } -> { paymentRequest }
 // GET /api/payment-requests/:paymentRequestId -> { paymentRequest }
@@ -21,7 +22,7 @@ function readRequest(payload) {
 async function requestJson(url, options) {
   let response;
   try {
-    response = await fetch(url, { cache: 'no-store', ...options });
+    response = await apiFetch(url, { cache: 'no-store', ...options });
   } catch (error) {
     if (error.name === 'AbortError') throw error;
     throw new Error('サーバーに接続できません。通信状況を確認してください。');
@@ -63,14 +64,14 @@ export function reissuePaymentRequest(paymentRequestId, requesterAccountNumber) 
 
 /** 請求した人への、まだ見ていない通知の一覧 */
 export async function getRequestNotices(requesterAccountNumber) {
-  const response = await fetch('/api/request-notices?requesterAccountNumber=' + encodeURIComponent(requesterAccountNumber),
+  const response = await apiFetch('/api/request-notices?requesterAccountNumber=' + encodeURIComponent(requesterAccountNumber),
     { cache: 'no-store' });
   if (!response.ok) throw new Error('お知らせを取得できませんでした。');
   return (await response.json()).notices;
 }
 
 export async function markNoticeSeen({ paymentRequestId, kind }, requesterAccountNumber) {
-  const response = await fetch('/api/request-notices/' + encodeURIComponent(paymentRequestId) + '/seen', {
+  const response = await apiFetch('/api/request-notices/' + encodeURIComponent(paymentRequestId) + '/seen', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ requesterAccountNumber, kind }),

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
+import { apiFetch } from '../store/session.js';
 import { getShareText, reissuePaymentRequest } from '../store/paymentRequests.js';
 import RequestStatusCard, { copyText } from '../components/RequestStatusCard.jsx';
 import './RequestStatus.css';
@@ -25,7 +26,7 @@ export default function RequestStatus() {
     setStatus('loading');
     setReissueError('');
 
-    fetch(`/api/payment-requests/${encodeURIComponent(requestId)}`, {
+    apiFetch(`/api/payment-requests/${encodeURIComponent(requestId)}`, {
       cache: 'no-store',
     })
       .then(async (response) => {
@@ -73,7 +74,7 @@ export default function RequestStatus() {
       );
       // 別タブ等で先に再発行済みだった場合に最新状態へ同期する
       try {
-        const res = await fetch(`/api/payment-requests/${encodeURIComponent(request.paymentRequestId)}`, {
+        const res = await apiFetch(`/api/payment-requests/${encodeURIComponent(request.paymentRequestId)}`, {
           cache: 'no-store',
         });
         if (res.ok) {
