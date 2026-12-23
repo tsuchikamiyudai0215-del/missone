@@ -1,11 +1,17 @@
 .transaction-detail-dialog {
-  width: min(calc(100vw - 32px), 380px);
+  --status-pending-color: #1971c2;
+  --status-reminder-color: #b45309;
+  --status-expired-color: #8e2a4e;
+  width: min(calc(100vw - 32px), 390px);
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
   margin: auto;
   padding: 0;
   border: 1px solid var(--color-border);
   border-radius: var(--radius);
   background: var(--color-bg);
   color: var(--color-text);
+  overflow-y: auto;
 }
 
 .transaction-detail-dialog::backdrop {
@@ -31,20 +37,68 @@
 }
 
 .transaction-detail-dialog-status {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   padding: 3px 10px;
   border-radius: 999px;
-  background: var(--color-bg-card);
-  border: 1px solid var(--color-border);
-  color: var(--color-text);
+  background: var(--color-sub-text);
+  color: var(--color-bg);
   font-size: var(--font-s);
   font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.transaction-detail-dialog-status-completed {
+  background: var(--color-success);
+}
+
+.transaction-detail-dialog-status-active {
+  background: var(--status-pending-color);
+}
+
+.transaction-detail-dialog-status-reminder {
+  background: var(--status-reminder-color);
+}
+
+.transaction-detail-dialog-status-expired {
+  background: var(--status-expired-color);
+}
+
+.transaction-detail-dialog-status-cancelled {
+  background: var(--color-sub-text);
+}
+
+.transaction-detail-dialog-amount-block {
+  display: grid;
+  gap: 4px;
 }
 
 .transaction-detail-dialog-amount {
   margin: 0;
   font-size: var(--font-xl);
   font-weight: 700;
+  line-height: 1.2;
   font-variant-numeric: tabular-nums;
+}
+
+.transaction-detail-dialog-amount-in {
+  color: var(--color-text);
+}
+
+.transaction-detail-dialog-amount-out {
+  color: var(--color-error);
+}
+
+.transaction-detail-dialog-amount-inactive {
+  color: var(--color-sub-text);
+}
+
+.transaction-detail-dialog-amount-sub {
+  margin: 0;
+  font-size: var(--font-s);
+  color: var(--color-sub-text);
 }
 
 .transaction-detail-dialog-party {
@@ -111,15 +165,289 @@
   white-space: pre-wrap;
 }
 
+.transaction-detail-dialog-section {
+  display: grid;
+  gap: var(--space-s);
+  padding: 12px;
+  border-radius: var(--radius);
+  background: var(--color-bg-card);
+}
+
+.transaction-detail-dialog-section-label {
+  font-size: var(--font-s);
+  font-weight: 600;
+  color: var(--color-sub-text);
+}
+
+.transaction-detail-dialog-muted {
+  margin: 0;
+  font-size: var(--font-s);
+  line-height: 1.5;
+  color: var(--color-sub-text);
+}
+
+.transaction-detail-dialog-notice {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  background: var(--color-bg-card);
+  font-size: var(--font-s);
+  line-height: 1.5;
+  color: var(--color-sub-text);
+}
+
+.transaction-detail-dialog-expired-note {
+  margin: 0;
+  font-size: var(--font-s);
+  line-height: 1.5;
+  color: var(--status-expired-color);
+}
+
+.transaction-detail-dialog-url {
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-bg);
+  font-size: var(--font-s);
+  line-height: 1.4;
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.transaction-detail-dialog-url-expired {
+  color: var(--color-sub-text);
+  text-decoration: line-through;
+  user-select: none;
+}
+
+.transaction-detail-dialog-manual-copy {
+  width: 100%;
+  padding: 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-s);
+  resize: vertical;
+}
+
+.transaction-detail-dialog-feedback {
+  margin: 0;
+  font-size: var(--font-s);
+  font-weight: 600;
+  color: var(--color-success);
+}
+
+.transaction-detail-dialog-error {
+  margin: 0;
+  font-size: var(--font-s);
+  color: var(--color-error);
+}
+
+.transaction-detail-dialog-cancel-box {
+  display: grid;
+  gap: var(--space-s);
+  padding-top: var(--space-s);
+  border-top: 1px solid var(--color-border);
+}
+
+.transaction-detail-dialog-inline-actions {
+  display: grid;
+  gap: var(--space-s);
+}
+
+.transaction-detail-dialog-action-primary,
+.transaction-detail-dialog-action-secondary,
+.transaction-detail-dialog-action-danger,
+.transaction-detail-dialog-action-sub {
+  display: block;
+  width: 100%;
+  min-height: 40px;
+  padding: var(--space-s) var(--space);
+  border-radius: 8px;
+  font: inherit;
+  font-size: var(--font-m);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.transaction-detail-dialog-action-primary {
+  border: 0;
+  background: var(--color-main);
+  color: var(--color-bg);
+}
+
+.transaction-detail-dialog-action-primary:hover,
+.transaction-detail-dialog-action-primary:active {
+  background: var(--color-main-dark);
+}
+
+.transaction-detail-dialog-action-secondary {
+  border: 1px solid var(--color-border);
+  background: var(--color-bg);
+  color: var(--color-text);
+}
+
+.transaction-detail-dialog-action-secondary:hover,
+.transaction-detail-dialog-action-secondary:active {
+  background: color-mix(in srgb, var(--color-text) 5%, var(--color-bg));
+}
+
+.transaction-detail-dialog-action-danger {
+  border: 1px solid var(--color-error);
+  background: var(--color-bg);
+  color: var(--color-error);
+}
+
+.transaction-detail-dialog-action-danger:hover,
+.transaction-detail-dialog-action-danger:active {
+  background: color-mix(in srgb, var(--color-error) 8%, var(--color-bg));
+}
+
+.transaction-detail-dialog-action-sub {
+  border: 0;
+  background: transparent;
+  color: var(--color-sub-text);
+  min-height: 36px;
+}
+
+.transaction-detail-dialog-action-primary:disabled,
+.transaction-detail-dialog-action-secondary:disabled,
+.transaction-detail-dialog-action-danger:disabled,
+.transaction-detail-dialog-action-sub:disabled,
+.transaction-detail-dialog-close:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* 割り勘の進捗とメンバー一覧 */
+.transaction-detail-dialog-split {
+  display: grid;
+  gap: var(--space-s);
+}
+
+.transaction-detail-dialog-split-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-s);
+  font-size: var(--font-m);
+}
+
+.transaction-detail-dialog-split-note {
+  font-size: var(--font-s);
+  color: var(--color-sub-text);
+}
+
+.transaction-detail-dialog-split-note-expired {
+  font-size: var(--font-s);
+  color: var(--status-expired-color);
+}
+
+.transaction-detail-dialog-progress {
+  width: 100%;
+  height: 8px;
+  border: 0;
+  border-radius: 999px;
+  overflow: hidden;
+  appearance: none;
+  background: var(--color-border);
+}
+
+.transaction-detail-dialog-progress::-webkit-progress-bar {
+  background: var(--color-border);
+}
+
+.transaction-detail-dialog-progress::-webkit-progress-value {
+  background: var(--color-main);
+  transition: width 0.3s;
+}
+
+.transaction-detail-dialog-progress::-moz-progress-bar {
+  background: var(--color-main);
+}
+
+.transaction-detail-dialog-split-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.transaction-detail-dialog-split-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-s);
+  padding: 6px 0;
+  border-bottom: 1px solid var(--color-border);
+  font-size: var(--font-s);
+}
+
+.transaction-detail-dialog-split-list li:last-child {
+  border-bottom: 0;
+}
+
+.transaction-detail-dialog-split-name {
+  min-width: 0;
+  font-size: var(--font-m);
+  overflow-wrap: anywhere;
+}
+
+.transaction-detail-dialog-split-paid {
+  flex-shrink: 0;
+  color: var(--color-success);
+  font-weight: 600;
+}
+
+.transaction-detail-dialog-split-empty {
+  color: var(--color-sub-text);
+}
+
+/* 請求の再発行履歴 */
+.transaction-detail-dialog-previous {
+  padding: 12px;
+  border-radius: var(--radius);
+  background: var(--color-bg-card);
+  font-size: var(--font-s);
+}
+
+.transaction-detail-dialog-previous h3 {
+  margin: 0 0 6px;
+  font-size: var(--font-s);
+  color: var(--color-sub-text);
+}
+
+.transaction-detail-dialog-previous ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.transaction-detail-dialog-previous li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-s);
+  padding: 4px 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.transaction-detail-dialog-previous li:last-child {
+  border-bottom: 0;
+}
+
 .transaction-detail-dialog-close {
   display: block;
   width: 100%;
   min-height: 44px;
   padding: var(--space-s) var(--space);
-  border: 0;
+  border: 1px solid var(--color-border);
   border-radius: var(--radius);
-  background: var(--color-main);
-  color: var(--color-bg);
+  background: var(--color-bg-card);
+  color: var(--color-text);
   font: inherit;
   font-size: var(--font-m);
   font-weight: 600;
@@ -128,10 +456,10 @@
 
 .transaction-detail-dialog-close:hover,
 .transaction-detail-dialog-close:active {
-  background: var(--color-main-dark);
+  background: color-mix(in srgb, var(--color-text) 6%, var(--color-bg-card));
 }
 
 .transaction-detail-dialog-close:focus-visible {
-  outline: 2px solid var(--color-main-dark);
+  outline: 2px solid var(--color-main);
   outline-offset: 2px;
 }
