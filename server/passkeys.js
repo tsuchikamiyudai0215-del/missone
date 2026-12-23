@@ -14,7 +14,7 @@ import {
   verifyAuthenticationResponse,
   verifyRegistrationResponse,
 } from '@simplewebauthn/server';
-import { createSession } from './auth.js';
+import { checkPassword, createSession } from './auth.js';
 import { db } from './db.js';
 
 const RP_ID = 'localhost';
@@ -96,8 +96,19 @@ passkeyRouter.get('/', (req, res) => {
   res.set('Cache-Control', 'no-store').json({ registered: Boolean(findByAccount.get(req.accountNumber)) });
 });
 
-// POST /api/passkeys/register-options … 登録を始める
-passkeyRouter.post('/register-options', async (req, res) => {
+// 登録・変更・解除の前に、今のパスワードを確かめる。ログインしたままの窓を、他の人に触られたときのため
+function requirePassword(req, res, next) {
+  const password = req.body?.password;
+  if (typeof password !== 'string' || !/^\d{4}$/.test(password)) {
+    return res.status(400).json({ error: 'パスワードは4桁の数字で入力してください。' });
+  }
+  const failed = checkPassword(req.accountNumber, password);
+  if (failed) return res.status(failed.status === 401 ? 403 : failed.status).json({ error: failed.error });
+  next();
+}
+
+// POST /api/passkeys/register-options { password } … 登録・変更を始める
+passkeyRouter.post('/register-options', requirePassword, async (req, res) => {
   const { name } = db.prepare('SELECT name FROM users WHERE accountNumber = ?').get(req.accountNumber);
   const options = await generateRegistrationOptions({
     rpName: 'missone',
@@ -105,7 +116,6 @@ passkeyRouter.post('/register-options', async (req, res) => {
     userID: new Uint8Array(createHash('sha256').update(`missone:${req.accountNumber}`).digest()),
     userName: name, // Windows Hello で人を選ぶときに出る名前
     userDisplayName: name,
-    excludeCredentials: findByAccount.all(req.accountNumber).map(({ credentialId }) => ({ id: credentialId })),
     authenticatorSelection: {
       authenticatorAttachment: 'platform', // USB の鍵ではなく、このパソコンの Windows Hello を使う
       residentKey: 'required', // 口座番号を入れずにログインできるようにする
@@ -115,7 +125,8 @@ passkeyRouter.post('/register-options', async (req, res) => {
   res.json({ challengeId: saveChallenge(options.challenge, req.accountNumber), options });
 });
 
-// POST /api/passkeys/register { challengeId, response } … 公開鍵を保存する
+// POST /api/passkeys/register { challengeId, response } … 公開鍵を保存する。前の登録があれば置きかえる
+// (challengeId は、上でパスワードを確かめた人にしか渡らない)
 passkeyRouter.post('/register', async (req, res) => {
   const { challengeId, response } = req.body ?? {};
   const expectedChallenge = takeChallenge(challengeId, req.accountNumber);
@@ -131,13 +142,14 @@ passkeyRouter.post('/register', async (req, res) => {
 
   const { id, publicKey, counter } = result.registrationInfo.credential;
   if (findById.get(id)) return res.status(409).json({ error: 'すでに登録されています。' });
+  deleteByAccount.run(req.accountNumber);
   db.prepare('INSERT INTO passkeys (credentialId, accountNumber, publicKey, counter, createdAt) VALUES (?, ?, ?, ?, ?)')
     .run(id, req.accountNumber, publicKey, counter, new Date().toISOString());
   res.status(201).json({ registered: true });
 });
 
-// POST /api/passkeys/unregister … 自分の登録を消す。前の顔・指紋では、もうログインできなくなる
-passkeyRouter.post('/unregister', (req, res) => {
+// POST /api/passkeys/unregister { password } … 自分の登録を消す。前の顔・指紋では、もうログインできなくなる
+passkeyRouter.post('/unregister', requirePassword, (req, res) => {
   deleteByAccount.run(req.accountNumber);
   res.json({ registered: false });
 });

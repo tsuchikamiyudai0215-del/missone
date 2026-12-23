@@ -1,17 +1,14 @@
 // 設定:パスワードの変更
 // TODO: 今は画面だけ。サーバーに変更の API ができたら、handleSubmit の最後で送る
 import { useState } from 'react';
+import PasswordInput from './PasswordInput.jsx';
 import SettingsDialog from './SettingsDialog.jsx';
-import './PasswordDialog.css';
 
 const FIELDS = [
   { name: 'current', label: '今のパスワード' },
   { name: 'next', label: '新しいパスワード' },
   { name: 'confirm', label: '新しいパスワード（もう一度）' },
 ];
-
-// 全角の数字は半角に直し、数字以外は消す
-const toDigits = (text) => text.normalize('NFKC').replace(/\D/g, '').slice(0, 4);
 
 export default function PasswordDialog({ onClose }) {
   const [values, setValues] = useState({ current: '', next: '', confirm: '' });
@@ -20,7 +17,7 @@ export default function PasswordDialog({ onClose }) {
   const isFilled = FIELDS.every(({ name }) => values[name].length === 4);
 
   function handleChange(name, text) {
-    setValues((current) => ({ ...current, [name]: toDigits(text) }));
+    setValues((current) => ({ ...current, [name]: text }));
     setError('');
     setNotice('');
   }
@@ -35,14 +32,10 @@ export default function PasswordDialog({ onClose }) {
 
   return (
     <SettingsDialog title="パスワードの変更" onClose={onClose}>
-      <form className="password-dialog-form" onSubmit={handleSubmit}>
+      <form className="settings-dialog-form" onSubmit={handleSubmit}>
         <p className="settings-dialog-note">数字4桁で入力してください。</p>
         {FIELDS.map(({ name, label }) => (
-          <label key={name}>
-            <span>{label}</span>
-            <input type="password" inputMode="numeric" autoComplete="off"
-              value={values[name]} onChange={(event) => handleChange(name, event.target.value)} />
-          </label>
+          <PasswordInput key={name} label={label} value={values[name]} onChange={(text) => handleChange(name, text)} />
         ))}
         {error && <p className="settings-dialog-error" role="alert">{error}</p>}
         {notice && <p className="settings-dialog-note" role="status">{notice}</p>}

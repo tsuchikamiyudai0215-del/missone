@@ -10,7 +10,6 @@ import UserIcon from '../components/UserIcon.jsx';
 import AccountNumber from '../components/AccountNumber.jsx';
 import UserName from '../components/UserName.jsx';
 import BalanceCard from '../components/BalanceCard.jsx';
-import PasskeyRegister from '../components/PasskeyRegister.jsx';
 import RequestNotifications from '../components/RequestNotifications.jsx';
 import './Home.css';
 
@@ -39,8 +38,6 @@ export default function Home() {
 
       <AccountNumber user={currentUser} />
       <BalanceCard user={currentUser} />
-
-      <PasskeyRegister />
     </main>
   );
 }

@@ -16,6 +16,11 @@
   background: rgba(0, 0, 0, 0.55);
 }
 
+.settings-dialog-form {
+  display: grid;
+  gap: var(--space);
+}
+
 .settings-dialog-body {
   display: grid;
   gap: var(--space);
