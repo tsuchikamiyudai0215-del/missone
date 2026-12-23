@@ -5,6 +5,8 @@ import { Link, useNavigate, useSearchParams } from 'react-router';
 import { apiFetch } from '../store/session.js';
 import { getRequestNotices } from '../store/paymentRequests.js';
 import { useUsers } from '../store/UsersContext.jsx';
+import { getSplits } from '../store/splits.js';
+import SplitHistoryCard from '../components/SplitHistoryCard.jsx';
 import RequestStatusCard from '../components/RequestStatusCard.jsx';
 import './RequestHistory.css';
 
@@ -14,6 +16,7 @@ export default function RequestHistory() {
   const [searchParams] = useSearchParams();
   const filter = ['reminder', 'expired'].includes(searchParams.get('notice')) ? searchParams.get('notice') : null;
   const [requests, setRequests] = useState([]);
+  const [splits, setSplits] = useState([]);
   const [status, setStatus] = useState('loading');
   const [retry, setRetry] = useState(0);
 
@@ -34,9 +37,11 @@ export default function RequestHistory() {
     const noticeIds = filter
       ? getRequestNotices(accountNumber, { includeSeen: true }).then(notices => new Set(notices.filter(n => n.kind === filter).map(n => n.paymentRequestId)))
       : Promise.resolve(null);
-    Promise.all([history, noticeIds])
-      .then(([payload, ids]) => {
+    // 通知から開いたときは、対象の請求だけを出す(割り勘は出さない)
+    Promise.all([history, noticeIds, filter ? [] : getSplits()])
+      .then(([payload, ids, splitRows]) => {
         if (!active) return;
+        setSplits(splitRows);
         const rows = Array.isArray(payload?.paymentRequests) ? payload.paymentRequests : [];
         setRequests(ids ? rows.filter(row => ids.has(row.paymentRequestId) && !row.isReissued && row.status !== 'paid' &&
           (filter === 'expired' ? row.isExpired : row.isReminderDue)) : rows);
@@ -50,6 +55,12 @@ export default function RequestHistory() {
       active = false;
     };
   }, [accountNumber, retry, filter]);
+
+  // 請求と割り勘を、まとめて新しい順に並べる
+  const items = [
+    ...requests.map((request) => ({ key: request.paymentRequestId, createdAt: request.createdAt, request })),
+    ...splits.map((split) => ({ key: split.splitId, createdAt: split.createdAt, split })),
+  ].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
   const handleSelect = (request) => {
     navigate(`/request-status/${encodeURIComponent(request.paymentRequestId)}`);
@@ -80,15 +91,19 @@ export default function RequestHistory() {
         </div>
       )}
 
-      {status === 'ready' && requests.length === 0 && (
+      {status === 'ready' && items.length === 0 && (
         <p className="request-history-empty">{filter ? '対象の請求はありません。' : 'まだ発行した請求はありません。'}</p>
       )}
 
-      {status === 'ready' && requests.length > 0 && (
+      {status === 'ready' && items.length > 0 && (
         <ul className="request-history-list">
-          {requests.map((request) => (
-            <li key={request.paymentRequestId}>
-              <RequestStatusCard request={request} onSelect={handleSelect} />
+          {items.map(({ key, request, split }) => (
+            <li key={key}>
+              {split ? (
+                <SplitHistoryCard split={split} onSelect={() => navigate(`/split/${encodeURIComponent(split.splitId)}/status`)} />
+              ) : (
+                <RequestStatusCard request={request} onSelect={handleSelect} />
+              )}
             </li>
           ))}
         </ul>

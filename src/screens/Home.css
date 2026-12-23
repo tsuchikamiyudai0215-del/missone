@@ -15,10 +15,10 @@
   min-height: 100dvh;
 }
 
-/* 主な操作はスマホでも3列のまま。各ボタンの遷移処理は変更しない。 */
+/* 主な操作はスマホでも4列のまま。各ボタンの遷移処理は変更しない。 */
 .home-actions {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--space-s);
   margin-top: auto;
   padding: var(--space) 0 var(--space-s);

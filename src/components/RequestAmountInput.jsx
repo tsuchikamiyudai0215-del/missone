@@ -7,7 +7,7 @@ function formatAmount(value) {
   return value.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 }
 
-export default function RequestAmountInput({ value, onChange, error = '', disabled = false }) {
+export default function RequestAmountInput({ value, onChange, error = '', disabled = false, label = '請求金額' }) {
   const inputRef = useRef(null);
   const pendingCaret = useRef(null);
   const displayValue = formatAmount(value);
@@ -74,7 +74,7 @@ export default function RequestAmountInput({ value, onChange, error = '', disabl
 
   return (
     <section className="request-amount-input">
-      <label htmlFor="request-amount">請求金額</label>
+      <label htmlFor="request-amount">{label}</label>
       <div className="request-amount-input-box">
         <input
           ref={inputRef}

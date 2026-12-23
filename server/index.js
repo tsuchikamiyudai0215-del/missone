@@ -15,6 +15,11 @@
 //   POST /api/payment-requests/:paymentRequestId/pay     … 請求を支払う
 //   POST /api/payment-requests/:paymentRequestId/reissue … 期限切れ請求を1回だけ再発行する
 //
+//   GET  /api/splits              … 自分が作った割り勘の一覧を返す
+//   POST /api/splits              … 割り勘を作る { name, totalAmount, peopleCount }
+//   GET  /api/splits/:splitId     … 割り勘 1 件を返す(誰が払ったかは、作った人にだけ返す)
+//   POST /api/splits/:splitId/pay … 割り勘の1人分を払う
+//
 //   POST /api/requests          … 請求を作る { amount, message, requesterAccountNumber }
 //   GET  /api/requests/:paymentRequestId … 請求を取得する
 //
@@ -24,7 +29,7 @@
 import express from 'express';
 import { login, logout, requireLogin } from './auth.js';
 import { passkeyLoginRouter, passkeyRouter } from './passkeys.js';
-import { getFriends, getUsers, transfer, TransferError, createPaymentRequest, getPaymentRequest, getPaymentRequests, getPreviousRequests, payPaymentRequest, PaymentRequestError, reissuePaymentRequest, getRequestNotices, markNoticeSeen } from './db.js';
+import { getFriends, getUsers, transfer, TransferError, createPaymentRequest, getPaymentRequest, getPaymentRequests, getPreviousRequests, payPaymentRequest, PaymentRequestError, reissuePaymentRequest, getRequestNotices, markNoticeSeen, createSplit, getSplit, getSplits, paySplit, SplitError } from './db.js';
 
 const PORT = 3000; // 変えるときは vite.config.js の proxy も直す
 
@@ -178,6 +183,41 @@ app.post('/api/request-notices/:paymentRequestId/seen', (req, res) => {
     res.json({ ok: true });
   } catch (error) {
     sendPaymentRequestError(res, error);
+  }
+});
+
+// 割り勘
+const sendSplit = (res, split, status = 200) => res.status(status).set('Cache-Control', 'no-store').json({ split });
+
+function sendSplitError(res, error) {
+  if (!(error instanceof SplitError)) throw error;
+  res.status(error.status).json({ error: error.message });
+}
+
+app.get('/api/splits', (req, res) => {
+  res.set('Cache-Control', 'no-store').json({ splits: getSplits(req.accountNumber) });
+});
+
+app.post('/api/splits', (req, res) => {
+  const { name, totalAmount, peopleCount } = req.body ?? {};
+  try {
+    sendSplit(res, createSplit({ name, totalAmount, peopleCount, organizerAccountNumber: req.accountNumber }), 201);
+  } catch (error) {
+    sendSplitError(res, error);
+  }
+});
+
+app.get('/api/splits/:splitId', (req, res) => {
+  const split = getSplit(req.params.splitId, req.accountNumber);
+  if (!split) return res.status(404).json({ error: '割り勘が見つかりません。' });
+  sendSplit(res, split);
+});
+
+app.post('/api/splits/:splitId/pay', (req, res) => {
+  try {
+    sendSplit(res, paySplit({ splitId: req.params.splitId, payerAccountNumber: req.accountNumber }));
+  } catch (error) {
+    sendSplitError(res, error);
   }
 });
 
