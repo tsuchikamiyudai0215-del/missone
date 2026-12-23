@@ -7,7 +7,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { validateAmount } from '../src/utils.js';
-import { seedBanks, seedUsers } from './seed.js';
+import { seedBanks, seedFriends, seedUsers } from './seed.js';
 
 // テーブルの形を変えたら 1 増やす。次の起動時に、古い DB がダミーデータで作り直される
 const SCHEMA_VERSION = 8;
@@ -98,6 +98,7 @@ function transaction(work) {
 export function resetData() {
   transaction(() => {
     db.exec(`
+      DROP TABLE IF EXISTS friends;
       DROP TABLE IF EXISTS requestPayments;
       DROP TABLE IF EXISTS paymentRequests;
       DROP TABLE IF EXISTS transfers;
@@ -111,8 +112,41 @@ export function resetData() {
         (:accountNumber, :name, :kana, :balance, :bankCode, :branchName, :branchCode, :depositType, :icon)
     `);
     for (const user of seedUsers) insert.run(user);
+    prepareFriends();
     db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
   });
+}
+
+/**
+ * フレンドの表がなければ作り、空ならダミーデータを入れる。
+ * 今までの表とは別に足すので、残高・送金履歴・請求は消えない
+ */
+function prepareFriends() {
+  db.exec(`
+    -- フレンド(主キー: 自分と友達の組)。1行が「accountNumber の人が friendAccountNumber の人を登録している」を表す。
+    -- 片方だけの登録もあるので、お互いに登録しているときは向きを逆にした2行になる
+    CREATE TABLE IF NOT EXISTS friends (
+      accountNumber       TEXT NOT NULL REFERENCES users(accountNumber) ON DELETE CASCADE,  -- 自分
+      friendAccountNumber TEXT NOT NULL REFERENCES users(accountNumber) ON DELETE CASCADE,  -- 友達
+      PRIMARY KEY (accountNumber, friendAccountNumber),
+      CHECK (accountNumber <> friendAccountNumber)
+    );
+  `);
+  if (db.prepare('SELECT 1 FROM friends LIMIT 1').get()) return;
+  const insert = db.prepare('INSERT INTO friends (accountNumber, friendAccountNumber) VALUES (?, ?)');
+  for (const [accountNumber, friendAccountNumber] of seedFriends) insert.run(accountNumber, friendAccountNumber);
+}
+
+/** その人が登録しているフレンドの一覧(フリガナ順)。左側(accountNumber)が自分の行だけを探す */
+export function getFriends(accountNumber) {
+  return db
+    .prepare(
+      `SELECT users.accountNumber, users.name, users.icon
+       FROM friends JOIN users ON users.accountNumber = friends.friendAccountNumber
+       WHERE friends.accountNumber = ?
+       ORDER BY users.kana`,
+    )
+    .all(accountNumber);
 }
 
 /** ユーザの一覧。銀行コードにひもづく銀行名を bankName として付ける(銀行の表になければ null) */
@@ -437,3 +471,4 @@ if (version === 6 || version === 7) {
   // 初めて起動したとき、またはテーブルの形が大きく変わったときに作り直す
   resetData();
 }
+prepareFriends();
