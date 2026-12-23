@@ -1,4 +1,4 @@
-// かざす:相手の窓を探しているときの表示。近づくほど、向かい合う端が明るくなる
+// かざす:送る人が、相手の窓を探しているときの表示
 import './TapSearch.css';
 
 const NOTICES = {
@@ -6,18 +6,18 @@ const NOTICES = {
   crowded: '近くに2人以上います。2つの窓だけを近づけてください。',
 };
 
-export default function TapSearch({ title, state, pressing, onPress, onCancel, cancelLabel }) {
+export default function TapSearch({ title, notice, calling, onCall, onCancel }) {
   return (
     <section className="tap-search">
       <div className="tap-search-waves" aria-hidden="true">
         <span /><span /><span />
       </div>
       <h2>{title}</h2>
-      <p role="status">{NOTICES[state.notice] ?? '相手の窓に、横から近づけてください。'}</p>
-      <button type="button" className="tap-search-press" onClick={onPress} disabled={pressing}>
-        {pressing ? '相手が押すのを待っています…' : 'つながらないときは、2人で同時に押す'}
+      <p role="status">{NOTICES[notice] ?? 'アプリを開いている相手の窓に、横から近づけてください。'}</p>
+      <button type="button" className="tap-search-call" onClick={onCall} disabled={calling}>
+        {calling ? '相手の画面に知らせています…' : 'つながらないときは、相手の画面に知らせる'}
       </button>
-      <button type="button" className="tap-search-cancel" onClick={onCancel}>{cancelLabel}</button>
+      <button type="button" className="tap-search-cancel" onClick={onCancel}>金額の入力に戻る</button>
     </section>
   );
 }

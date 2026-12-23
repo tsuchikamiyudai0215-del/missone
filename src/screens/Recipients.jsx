@@ -12,6 +12,7 @@ import RecipientSearchForm from '../components/RecipientSearchForm.jsx';
 import RecipientSearchResult from '../components/RecipientSearchResult.jsx';
 import RecipientList from '../components/RecipientList.jsx';
 import TransferLinkButton from '../components/TransferLinkButton.jsx';
+import SendMethodTabs from '../components/SendMethodTabs.jsx';
 import './Recipients.css';
 
 function normalizeAccountInput(value) {
@@ -148,6 +149,8 @@ export default function Recipients() {
         </Link>
         <h1>送金相手を選択</h1>
       </header>
+
+      <SendMethodTabs />
 
       <RecipientSearchForm
         banks={banks}

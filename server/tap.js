@@ -5,6 +5,7 @@
 //   POST /api/tap/:id/accept  … 受け取る(ここで初めてお金が動く)
 //   POST /api/tap/:id/decline … 受け取らない(お金は動いていないので、つながりを切るだけ)
 //
+// 受け取る人は、アプリを開いているだけでよい(どの画面でも、裏で位置を伝えている)。
 // 位置とつながりは長く残すものではないので、DB には入れずここで覚えておく(サーバーを起動し直すと消える)。
 // 本物の NFC ではなく、同じパソコンの画面の上で窓が近いかを見るデモ用の仕組み。
 
@@ -18,9 +19,9 @@ const GLOW_GAP = 400; // これより近づくと、向かい合う端が光り�
 const MIN_FACING = 100; // 窓の辺どうしが、これ以上向かい合っていること
 const MAX_OVERLAP = 200; // 勢いで重なっても、ここまでは「触れた」とみなす
 const STALE_AFTER = 3000; // 位置が届かなくなって、いなくなったとみなすまで(ミリ秒)
-const PRESS_WINDOW = 3000; // 「同時に押す」の、ずれてよい時間(ミリ秒)
+const CALL_WINDOW = 15000; // 「近くの人に知らせる」を押した後、相手の画面に出しておく時間(ミリ秒)
 
-// 口座番号 → { attempt, role, amount, message, rect, seenAt, pressedAt, wasApart, session }
+// attempt(窓ごとの番号)→ { attempt, accountNumber, role, amount, message, rect, seenAt, calledAt, apartFrom, session }
 const people = new Map();
 
 /** 窓 a から見た窓 b の向き(side)と、すき間(gap)。向かい合っていなければ null */
@@ -51,22 +52,24 @@ function disconnect(session) {
   }
 }
 
-function removePerson(accountNumber) {
-  const person = people.get(accountNumber);
+function removePerson(attempt) {
+  const person = people.get(attempt);
   if (!person) return;
   if (person.session?.status === 'connected') disconnect(person.session);
-  people.delete(accountNumber);
+  people.delete(attempt);
 }
 
 function removeStalePeople(now) {
-  for (const [accountNumber, person] of people) {
-    if (now - person.seenAt > STALE_AFTER) removePerson(accountNumber);
+  for (const [attempt, person] of people) {
+    if (now - person.seenAt > STALE_AFTER) removePerson(attempt);
   }
 }
 
-/** つながる相手になれる人(まだ誰ともつながっていない、役割が逆の人) */
+/** つながる相手になれる窓(まだ誰ともつながっていない、役割が逆の、別の人の窓) */
 function getPartners(person) {
-  return [...people.values()].filter((other) => other.role !== person.role && !other.session);
+  return [...people.values()].filter((other) => (
+    other.role !== person.role && other.accountNumber !== person.accountNumber && !other.session
+  ));
 }
 
 function connect(person, partner, manual) {
@@ -79,15 +82,19 @@ function connect(person, partner, manual) {
   receiver.session = session;
 }
 
-/** 相手を探す。画面に出す { side, gap, notice } を返す */
-function findPartner(person, now) {
+/** 「近くの人に知らせる」を押した、送る人の一覧 */
+function getCallers(person, now) {
+  return person.role === 'receive' ? getPartners(person).filter((sender) => now - sender.calledAt <= CALL_WINDOW) : [];
+}
+
+/** 相手を探す。画面に出す { side, closeness, notice } を返す */
+function findPartner(person, now, answered) {
   const partners = getPartners(person);
 
-  const pressed = (one) => now - one.pressedAt <= PRESS_WINDOW;
-  if (pressed(person)) {
-    const together = partners.filter(pressed);
-    if (together.length === 1) return connect(person, together[0], true);
-    if (together.length > 1) return { notice: 'crowded' };
+  // 知らせを見た受け取る人が、答えたとき(窓が離れていてもつながる)
+  if (answered) {
+    const caller = getCallers(person, now).find((sender) => sender.attempt === answered);
+    if (caller) return connect(person, caller, true);
   }
 
   const facing = partners
@@ -95,8 +102,10 @@ function findPartner(person, now) {
     .filter((one) => one.gap !== undefined)
     .sort((a, b) => a.gap - b.gap);
   const touching = facing.filter((one) => one.gap <= CONNECT_GAP);
+  for (const partner of partners) {
+    if (!touching.some((one) => one.partner === partner)) person.apartFrom.add(partner.attempt);
+  }
   if (touching.length === 0) {
-    if (partners.length > 0) person.wasApart = true;
     const nearest = facing[0];
     return nearest && nearest.gap <= GLOW_GAP
       ? { side: nearest.side, closeness: 1 - (nearest.gap - CONNECT_GAP) / (GLOW_GAP - CONNECT_GAP) }
@@ -106,23 +115,35 @@ function findPartner(person, now) {
 
   const { partner, side } = touching[0];
   // 最初から並んでいただけの窓が、勝手につながらないようにする
-  if (!person.wasApart && !partner.wasApart) return { side, closeness: 1, notice: 'separate' };
+  if (!person.apartFrom.has(partner.attempt) && !partner.apartFrom.has(person.attempt)) return { side, closeness: 1, notice: 'separate' };
   // 相手から見て、近くに他の人もいるときはつながない
   const rivals = getPartners(partner).filter((other) => getFacing(partner.rect, other.rect)?.gap <= CONNECT_GAP);
   if (rivals.length > 1) return { notice: 'crowded' };
   return connect(person, partner, false);
 }
 
-function formatState(person, found = {}) {
+function getName(accountNumber) {
+  const { name, icon } = getUsers().find((user) => user.accountNumber === accountNumber);
+  return { name, icon };
+}
+
+function formatState(person, found = {}, now = Date.now()) {
   const { session } = person;
-  if (!session) return { status: 'searching', side: null, closeness: 0, notice: null, ...found };
+  if (!session) {
+    const [caller] = getCallers(person, now);
+    return {
+      status: 'searching', side: null, closeness: 0, notice: null, ...found,
+      // 相手になりそうな人がいる間だけ、画面は細かい間隔で位置を伝える
+      active: person.role === 'send' || getPartners(person).length > 0,
+      caller: caller ? { attempt: caller.attempt, name: getName(caller.accountNumber).name } : null,
+    };
+  }
   const partner = person === session.sender ? session.receiver : session.sender;
-  const { name, icon } = getUsers().find((user) => user.accountNumber === partner.accountNumber);
   return {
     status: session.status,
     id: session.id,
     side: getFacing(person.rect, partner.rect)?.side ?? null,
-    partner: { name, icon },
+    partner: getName(partner.accountNumber),
     amount: session.amount,
     message: session.message,
     // 残高などの細かい理由は、送る人にだけ見せる
@@ -155,33 +176,35 @@ tapRouter.post('/', (req, res) => {
   removeStalePeople(now);
 
   const { accountNumber } = req;
-  // attempt は、かざす画面を開くたびに変わる番号。変わったら最初からやり直す
-  if (people.get(accountNumber)?.attempt !== input.attempt) {
-    removePerson(accountNumber);
-    people.set(accountNumber, { accountNumber, wasApart: false, pressedAt: 0, session: null, ...input });
+  if (!people.has(input.attempt)) {
+    people.set(input.attempt, { accountNumber, calledAt: 0, apartFrom: new Set(), session: null, ...input });
   }
-  const person = people.get(accountNumber);
+  const person = people.get(input.attempt);
+  if (person.accountNumber !== accountNumber || person.role !== input.role) {
+    return res.status(400).json({ error: '入力内容を確認してください。' });
+  }
   person.rect = input.rect;
   person.seenAt = now;
-  if (req.body.pressed === true) person.pressedAt = now;
+  if (person.role === 'send' && req.body.call === true) person.calledAt = now;
 
   const { session } = person;
   if (session?.status === 'connected' && !session.manual && isTooFar(session.sender.rect, session.receiver.rect)) {
     disconnect(session);
   }
-  const found = person.session ? undefined : findPartner(person, now);
-  res.json(formatState(person, found));
+  const found = person.session ? undefined : findPartner(person, now, req.body.answer);
+  res.json(formatState(person, found, now));
 });
 
 tapRouter.post('/leave', (req, res) => {
-  if (people.get(req.accountNumber)?.attempt === req.body?.attempt) removePerson(req.accountNumber);
+  const attempt = req.body?.attempt;
+  if (people.get(attempt)?.accountNumber === req.accountNumber) removePerson(attempt);
   res.json({ ok: true });
 });
 
 /** つながりの受け取る側の人だけが、受け取る・受け取らないを選べる */
 function findReceiver(req, res) {
-  const person = people.get(req.accountNumber);
-  if (person?.session?.id === req.params.id && person === person.session.receiver) return person;
+  const person = [...people.values()].find((one) => one.session?.id === req.params.id && one === one.session.receiver);
+  if (person?.accountNumber === req.accountNumber) return person;
   res.status(409).json({ error: '相手とのつながりが切れました。もう一度近づけてください。' });
   return null;
 }

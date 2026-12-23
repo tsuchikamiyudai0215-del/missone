@@ -12,7 +12,6 @@ import BalanceCard from '../components/BalanceCard.jsx';
 import RecipientNavigationButton from '../components/RecipientNavigationButton.jsx';
 import RequestNavigationButton from '../components/RequestNavigationButton.jsx';
 import SplitNavigationButton from '../components/SplitNavigationButton.jsx';
-import TapNavigationButton from '../components/TapNavigationButton.jsx';
 import RequestHistoryButton from '../components/RequestHistoryButton.jsx';
 import PasskeyRegister from '../components/PasskeyRegister.jsx';
 import RequestNotifications from '../components/RequestNotifications.jsx';
@@ -41,7 +40,6 @@ export default function Home() {
         <RequestNavigationButton />
         <SplitNavigationButton />
         <RequestHistoryButton />
-        <TapNavigationButton />
       </nav>
       <PasskeyRegister />
       <button type="button" className="home-logout" onClick={logout}>ログアウト</button>

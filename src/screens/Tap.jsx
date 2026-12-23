@@ -1,16 +1,18 @@
-// かざして送金の画面
+// かざして送る画面
 //
-// 送る人:金額を入れる → 「本当に送信しますか?」 → 窓を近づける → 相手が受け取ると送金完了
-// 受け取る人:窓を近づける → 相手と金額を見て「受け取る」か「受け取らない」
-// お金が動くのは「受け取る」を押したときだけ。それまでは、やめても離れても何も起きない。
+// 金額を入れる → 「本当に送信しますか?」 → 窓を近づける → 相手が「受け取る」を押すと送金完了
+// 相手はアプリを開いているだけでよい(受け取り側の表示は TapReceiver.jsx)。
+// お金が動くのは、相手が「受け取る」を押したときだけ。それまでは、やめても離れても何も起きない。
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useUsers } from '../store/UsersContext.jsx';
-import { useTap } from '../store/tap.js';
+import { useTapSend } from '../store/tap.js';
 import { prepareTransferCompleteSound } from '../store/transferCompleteSound.js';
 import { formatYen, validateAmount } from '../utils.js';
 import AmountInput from '../components/AmountInput.jsx';
 import MessageInput from '../components/MessageInput.jsx';
+import SendMethodTabs from '../components/SendMethodTabs.jsx';
+import TapGlow from '../components/TapGlow.jsx';
 import TapOffer from '../components/TapOffer.jsx';
 import TapSearch from '../components/TapSearch.jsx';
 import TransferButton from '../components/TransferButton.jsx';
@@ -18,14 +20,19 @@ import TransferLimit from '../components/TransferLimit.jsx';
 import './Transfer.css';
 import './Tap.css';
 
+const CALL_TIME = 15000; // 相手の画面に知らせが出ている時間(ミリ秒)。server/tap.js の CALL_WINDOW と同じ
+
 export default function Tap() {
-  const [role, setRole] = useState('send');
   const [sending, setSending] = useState(null); // 確認が終わった送金の内容 { amount, message }
   const [notice, setNotice] = useState('');
 
-  const changeRole = (nextRole) => {
-    setRole(nextRole);
+  const start = (content) => {
     setNotice('');
+    setSending(content);
+  };
+  const goBack = (message = '') => {
+    setSending(null);
+    setNotice(message);
   };
 
   return (
@@ -34,27 +41,10 @@ export default function Tap() {
         <Link className="transfer-back" to="/">‹ ホーム</Link>
         <h1>かざして送金</h1>
       </header>
-
+      {!sending && <SendMethodTabs />}
       {notice && <p className="tap-notice" role="alert">{notice}</p>}
-
-      {role === 'receive' ? <TapReceive onChangeRole={changeRole} /> : sending ? (
-        <TapSend {...sending} onBack={(message = '') => { setSending(null); setNotice(message); }} />
-      ) : (
-        <>
-          <TapRoles role="send" onChange={changeRole} />
-          <TapSendForm onConfirm={(content) => { setNotice(''); setSending(content); }} />
-        </>
-      )}
+      {sending ? <TapSend {...sending} onBack={goBack} /> : <TapSendForm onConfirm={start} />}
     </main>
-  );
-}
-
-function TapRoles({ role, onChange }) {
-  return (
-    <div className="tap-roles" role="group" aria-label="送るか受け取るか">
-      <button type="button" aria-pressed={role === 'send'} onClick={() => onChange('send')}>送る</button>
-      <button type="button" aria-pressed={role === 'receive'} onClick={() => onChange('receive')}>受け取る</button>
-    </div>
   );
 }
 
@@ -104,7 +94,8 @@ function TapSendForm({ onConfirm }) {
 function TapSend({ amount, message, onBack }) {
   const navigate = useNavigate();
   const { refreshUsers } = useUsers();
-  const { state, error, press } = useTap({ role: 'send', amount, message });
+  const { state, error, call } = useTapSend({ amount, message });
+  const [calling, setCalling] = useState(false);
 
   useEffect(() => {
     if (state.status === 'completed') {
@@ -115,87 +106,26 @@ function TapSend({ amount, message, onBack }) {
     if (state.status === 'failed') onBack(state.error);
   }, [state.status]); // 結果が決まったときに1回だけ動かす
 
-  return (
-    <TapStage state={state} error={error}>
-      {state.status === 'searching' && (
-        <TapSearcher title={`${formatYen(amount)} を送ります`} state={state} press={press} onCancel={() => onBack()} cancelLabel="金額の入力に戻る" />
-      )}
-      {state.status === 'connected' && <TapOffer role="send" state={state} onCancel={() => onBack()} />}
-    </TapStage>
-  );
-}
-
-function TapReceive({ onChangeRole }) {
-  const navigate = useNavigate();
-  const { refreshUsers } = useUsers();
-  const { state, error, press, accept, decline } = useTap({ role: 'receive' });
-  const [busy, setBusy] = useState(false);
-
   useEffect(() => {
-    if (state.status === 'completed') refreshUsers().catch(() => {});
-    if (state.status === 'declined') navigate('/', { replace: true });
-  }, [state.status]); // 結果が決まったときに1回だけ動かす
-
-  const handleAccept = async () => {
-    setBusy(true);
-    await accept(state.id);
-    setBusy(false);
-  };
-
-  return (
-    <TapStage state={state} error={error}>
-      {state.status === 'searching' && (
-        <>
-          <TapRoles role="receive" onChange={onChangeRole} />
-          <TapSearcher title="受け取る準備ができました" state={state} press={press} onCancel={() => navigate('/')} cancelLabel="やめる" />
-        </>
-      )}
-      {state.status === 'connected' && (
-        <TapOffer role="receive" state={state} busy={busy} onAccept={handleAccept} onDecline={() => decline(state.id)} />
-      )}
-      {(state.status === 'completed' || state.status === 'failed') && (
-        <section className="tap-result" role="status">
-          {state.status === 'completed' ? (
-            <>
-              <p className="tap-result-mark" aria-hidden="true">✓</p>
-              <h2>{formatYen(state.amount)} を受け取りました</h2>
-              <p>{state.partner.name}さんから</p>
-            </>
-          ) : <p>{state.error}</p>}
-          <button type="button" className="tap-result-home" onClick={() => navigate('/')}>ホームに戻る</button>
-        </section>
-      )}
-    </TapStage>
-  );
-}
-
-/** 「同時に押す」を押した後、相手を待つ3秒の間だけ押せなくする */
-function TapSearcher({ press, ...props }) {
-  const [pressing, setPressing] = useState(false);
-
-  useEffect(() => {
-    if (!pressing) return undefined;
-    const timer = setTimeout(() => setPressing(false), 3000);
+    if (!calling) return undefined;
+    const timer = setTimeout(() => setCalling(false), CALL_TIME);
     return () => clearTimeout(timer);
-  }, [pressing]);
+  }, [calling]);
 
-  return <TapSearch {...props} pressing={pressing} onPress={() => { press(); setPressing(true); }} />;
-}
-
-/** 相手の窓と向かい合う端を光らせる */
-function TapStage({ state, error, children }) {
-  const connected = ['connected', 'completed'].includes(state.status);
   return (
     <div className="tap-stage">
-      {state.side && (
-        <span
-          className={`tap-glow tap-glow-${state.side}${connected ? ' tap-glow-connected' : ''}`}
-          ref={(element) => element?.style.setProperty('--tap-closeness', connected ? 1 : state.closeness)}
-          aria-hidden="true"
+      <TapGlow state={state} />
+      {error && <p className="tap-notice" role="alert">{error}</p>}
+      {state.status === 'searching' && (
+        <TapSearch
+          title={`${formatYen(amount)} を送ります`}
+          notice={state.notice}
+          calling={calling}
+          onCall={() => { call(); setCalling(true); }}
+          onCancel={() => onBack()}
         />
       )}
-      {error && <p className="tap-notice" role="alert">{error}</p>}
-      {children}
+      {state.status === 'connected' && <TapOffer role="send" state={state} onCancel={() => onBack()} />}
     </div>
   );
 }

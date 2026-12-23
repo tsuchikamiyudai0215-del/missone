@@ -43,7 +43,7 @@
   to { opacity: 0; transform: scale(1); }
 }
 
-.tap-search-press,
+.tap-search-call,
 .tap-search-cancel {
   width: 100%;
   min-height: 48px;
@@ -53,13 +53,13 @@
   cursor: pointer;
 }
 
-.tap-search-press {
+.tap-search-call {
   border: 1px solid var(--color-border);
   background: var(--color-bg);
   color: var(--color-text);
 }
 
-.tap-search-press:disabled {
+.tap-search-call:disabled {
   color: var(--color-sub-text);
   cursor: default;
 }
