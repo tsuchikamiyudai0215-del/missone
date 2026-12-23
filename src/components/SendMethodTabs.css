@@ -1,0 +1,26 @@
+.send-method-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  margin-bottom: var(--space-l);
+  padding: 4px;
+  border-radius: var(--radius);
+  background: var(--color-bg-card);
+}
+
+.send-method-tabs a {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  border-radius: var(--space-s);
+  color: var(--color-sub-text);
+  font-size: var(--font-m);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.send-method-tabs a[aria-current='page'] {
+  background: var(--color-bg);
+  color: var(--color-main);
+  box-shadow: 0 1px 4px color-mix(in srgb, var(--color-text) 15%, transparent);
+}

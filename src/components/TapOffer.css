@@ -1,0 +1,72 @@
+.tap-offer {
+  display: grid;
+  justify-items: center;
+  gap: var(--space);
+  text-align: center;
+}
+
+.tap-offer h2,
+.tap-offer p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.tap-offer h2 {
+  font-size: 20px;
+}
+
+.tap-offer .tap-offer-amount {
+  color: var(--color-main);
+  font-size: 40px;
+  font-weight: 700;
+}
+
+.tap-offer-message {
+  padding: var(--space-s) var(--space);
+  border-radius: var(--radius);
+  background: var(--color-bg-card);
+}
+
+/* 受け取る側では、金額が相手の窓のほうから入ってくる */
+.tap-offer-receive .tap-offer-amount { animation: tap-offer-enter .6s cubic-bezier(.2, .8, .3, 1.1) both; }
+.tap-offer-from-left { --tap-from-x: -100vw; }
+.tap-offer-from-right { --tap-from-x: 100vw; }
+.tap-offer-from-top { --tap-from-y: -60vh; }
+.tap-offer-from-bottom { --tap-from-y: 60vh; }
+
+@keyframes tap-offer-enter {
+  from { opacity: 0; transform: translate(var(--tap-from-x, 0), var(--tap-from-y, 0)); }
+  to { opacity: 1; transform: none; }
+}
+
+.tap-offer-main,
+.tap-offer-sub {
+  width: 100%;
+  min-height: 52px;
+  border: 1px solid var(--color-main);
+  border-radius: var(--radius);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tap-offer-main {
+  background: var(--color-main);
+  color: var(--color-bg);
+}
+
+.tap-offer-main:hover:not(:disabled) { background: var(--color-main-dark); }
+
+.tap-offer-sub {
+  background: var(--color-bg);
+  color: var(--color-main);
+}
+
+.tap-offer button:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tap-offer-receive .tap-offer-amount { animation: none; }
+}
