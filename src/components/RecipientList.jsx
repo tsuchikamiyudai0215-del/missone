@@ -5,11 +5,15 @@
 import UserIcon from './UserIcon.jsx';
 import './RecipientList.css';
 
-export default function RecipientList({ users, onSelect }) {
+export default function RecipientList({
+  users,
+  onSelect,
+  emptyMessage = '送金できる相手がいません',
+}) {
   if (!users || users.length === 0) {
     return (
       <section className="recipient-list">
-        <p className="recipient-list-empty">送金できる相手がいません</p>
+        <p className="recipient-list-empty">{emptyMessage}</p>
       </section>
     );
   }
@@ -18,7 +22,7 @@ export default function RecipientList({ users, onSelect }) {
     <section className="recipient-list">
       <ul className="recipient-list-items">
         {users.map((user) => (
-          <li key={user.id} className="recipient-list-item">
+          <li key={user.id ?? user.accountNumber} className="recipient-list-item">
             <button
               type="button"
               className="recipient-list-button"

@@ -7,6 +7,8 @@
 //
 //   GET  /api/users                              … ユーザの一覧を返す(残高などは自分の分だけ)
 //   GET  /api/friends                            … 自分が登録しているフレンドの一覧を返す
+//   GET  /api/banks                              … 銀行の一覧を返す
+//   GET  /api/recipients/search                  … 銀行コードと口座番号(7桁)から送金先を検索する
 //   POST /api/transfers                          … 送金する。{ requestId, fromAccountNumber, toAccountNumber, amount, message } を受け取り、
 //                                                  送金後のユーザの一覧を返す
 //   GET  /api/payment-requests                   … 請求の一覧を返す(自分が作った分だけ)
@@ -24,7 +26,7 @@
 import express from 'express';
 import { login, logout, requireLogin } from './auth.js';
 import { passkeyLoginRouter, passkeyRouter } from './passkeys.js';
-import { getFriends, getUsers, transfer, TransferError, createPaymentRequest, getPaymentRequest, getPaymentRequests, getPreviousRequests, payPaymentRequest, PaymentRequestError, reissuePaymentRequest, getRequestNotices, markNoticeSeen } from './db.js';
+import { findRecipientByAccount, getBanks, getFriends, getUsers, transfer, TransferError, createPaymentRequest, getPaymentRequest, getPaymentRequests, getPreviousRequests, payPaymentRequest, PaymentRequestError, reissuePaymentRequest, getRequestNotices, markNoticeSeen } from './db.js';
 
 const PORT = 3000; // 変えるときは vite.config.js の proxy も直す
 
@@ -65,6 +67,26 @@ app.get('/api/users', (req, res) => sendUsers(req, res));
 
 app.get('/api/friends', (req, res) => {
   res.set('Cache-Control', 'no-store').json({ friends: getFriends(req.accountNumber) });
+});
+
+app.get('/api/banks', (req, res) => {
+  res.set('Cache-Control', 'no-store').json({ banks: getBanks() });
+});
+
+app.get('/api/recipients/search', (req, res) => {
+  const bankCode = typeof req.query.bankCode === 'string' ? req.query.bankCode.trim() : '';
+  const accountNumber = typeof req.query.accountNumber === 'string' ? req.query.accountNumber.trim() : '';
+  if (!bankCode) {
+    return res.status(400).json({ error: '銀行を選択してください。' });
+  }
+  if (!/^\d{7}$/.test(accountNumber)) {
+    return res.status(400).json({ error: '口座番号は7桁の数字で入力してください。' });
+  }
+  const recipient = findRecipientByAccount({ bankCode, accountNumber });
+  if (recipient && recipient.accountNumber === req.accountNumber) {
+    return res.status(400).json({ error: '自分の口座には送金できません。' });
+  }
+  res.set('Cache-Control', 'no-store').json({ recipient });
 });
 
 app.get('/api/payment-requests', (req, res) => {

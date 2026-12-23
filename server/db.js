@@ -158,6 +158,32 @@ export function getFriends(accountNumber) {
     .all(accountNumber);
 }
 
+/** 銀行の一覧(プルダウン用) */
+export function getBanks() {
+  return db.prepare('SELECT bankCode, name FROM banks ORDER BY bankCode DESC').all();
+}
+
+/** 銀行コードと口座番号(7桁完全一致)から送金相手を1人探す(残高などは返さない) */
+export function findRecipientByAccount({ bankCode, accountNumber }) {
+  const row = db
+    .prepare(
+      `SELECT
+         users.accountNumber,
+         users.name,
+         users.icon,
+         users.bankCode,
+         banks.name AS bankName,
+         users.branchName,
+         users.branchCode,
+         users.depositType
+       FROM users
+       LEFT JOIN banks ON banks.bankCode = users.bankCode
+       WHERE users.bankCode = ? AND users.accountNumber = ?`,
+    )
+    .get(bankCode, accountNumber);
+  return row ?? null;
+}
+
 /** ユーザの一覧。銀行コードにひもづく銀行名を bankName として付ける(銀行の表になければ null) */
 export function getUsers() {
   return db
