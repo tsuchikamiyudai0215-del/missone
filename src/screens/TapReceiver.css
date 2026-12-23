@@ -1,0 +1,98 @@
+/* どの画面の上にも重ねて出す */
+.tap-receiver {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: grid;
+  place-items: center;
+  padding: var(--space-l);
+  background: rgba(0, 0, 0, .55);
+}
+
+.tap-receiver-dialog {
+  width: 100%;
+  max-width: 360px;
+  padding: var(--space-l);
+  border-radius: 16px;
+  background: var(--color-bg);
+  overflow: hidden;
+}
+
+/* 「〇〇さんが送ろうとしています」の知らせ */
+.tap-receiver-caller {
+  position: fixed;
+  top: var(--space);
+  left: 50%;
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+  width: calc(100% - var(--space) * 2);
+  max-width: 398px;
+  padding: var(--space);
+  border: 1px solid var(--color-main);
+  border-radius: var(--radius);
+  background: var(--color-bg);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, .2);
+  transform: translateX(-50%);
+}
+
+.tap-receiver-caller p {
+  flex: 1;
+  margin: 0;
+  font-size: var(--font-m);
+}
+
+.tap-receiver-caller button {
+  flex-shrink: 0;
+  min-height: 44px;
+  padding: 0 var(--space);
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--color-main);
+  color: var(--color-bg);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tap-result {
+  display: grid;
+  justify-items: center;
+  gap: var(--space);
+  text-align: center;
+}
+
+.tap-result h2,
+.tap-result p {
+  margin: 0;
+}
+
+.tap-result .tap-result-mark {
+  display: grid;
+  place-items: center;
+  width: 84px;
+  height: 84px;
+  border: 5px solid var(--color-success);
+  border-radius: 50%;
+  color: var(--color-success);
+  font-size: 44px;
+  font-weight: 700;
+}
+
+.tap-result-close {
+  width: 100%;
+  min-height: 48px;
+  border: 1px solid var(--color-main);
+  border-radius: var(--radius);
+  background: var(--color-bg);
+  color: var(--color-main);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tap-result-error {
+  margin: 0 0 var(--space);
+  color: var(--color-error);
+}

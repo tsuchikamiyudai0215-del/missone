@@ -8,6 +8,7 @@
 //   /transfer-link      → 送金リンク作成
 //   /transfer-link/番号 → 送金リンクの共有・確認
 //   /receive/番号       → 送金リンクから受け取る
+//   /tap                → かざして送る(受け取る側は、どの画面でもよい)
 //   /request            → 請求を作る
 //   /request/番号       → できた請求リンクの表示
 //   /pay/番号           → 請求リンクを開いた人の支払い画面
@@ -43,9 +44,14 @@ import RequestStatus from './screens/RequestStatus.jsx';
 import SplitCreate from './screens/SplitCreate.jsx';
 import Split from './screens/Split.jsx';
 import SplitStatus from './screens/SplitStatus.jsx';
+import Tap from './screens/Tap.jsx';
+import TapReceiver from './screens/TapReceiver.jsx';
 
 export default function App() {
   return (
+    <>
+    {/* どの画面を開いていても、かざして受け取れるようにする */}
+    <TapReceiver />
     <Routes>
       <Route path="/" element={<Home />} />
       <Route path="/recipients" element={<Recipients />} />
@@ -60,6 +66,7 @@ export default function App() {
       <Route path="/pay/:requestId/complete" element={<PayComplete />} />
       <Route path="/pay/:requestId/expired" element={<PayExpired />} />
       <Route path="/request-history" element={<RequestHistory />} />
+      <Route path="/tap" element={<Tap />} />
       <Route path="/split" element={<SplitCreate />} />
       <Route path="/split/:splitId" element={<Split />} />
       <Route path="/split/:splitId/status" element={<SplitStatus />} />
@@ -67,5 +74,6 @@ export default function App() {
       {/* 知らない URL はホームに戻す */}
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+    </>
   );
 }

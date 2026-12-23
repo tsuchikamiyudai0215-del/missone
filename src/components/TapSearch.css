@@ -1,0 +1,78 @@
+.tap-search {
+  display: grid;
+  justify-items: center;
+  gap: var(--space);
+  text-align: center;
+}
+
+.tap-search h2,
+.tap-search p {
+  margin: 0;
+}
+
+.tap-search h2 {
+  font-size: 20px;
+}
+
+.tap-search p {
+  min-height: 3em;
+  color: var(--color-sub-text);
+  font-size: var(--font-m);
+}
+
+.tap-search-waves {
+  position: relative;
+  width: 200px;
+  height: 200px;
+}
+
+.tap-search-waves span {
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--color-main);
+  border-radius: 50%;
+  opacity: 0;
+  animation: tap-search-wave 2.4s ease-out infinite;
+}
+
+.tap-search-waves span:nth-child(2) { animation-delay: .8s; }
+.tap-search-waves span:nth-child(3) { animation-delay: 1.6s; }
+
+@keyframes tap-search-wave {
+  from { opacity: .7; transform: scale(.2); }
+  to { opacity: 0; transform: scale(1); }
+}
+
+.tap-search-call,
+.tap-search-cancel {
+  width: 100%;
+  min-height: 48px;
+  border-radius: var(--radius);
+  font: inherit;
+  font-size: var(--font-m);
+  cursor: pointer;
+}
+
+.tap-search-call {
+  border: 1px solid var(--color-border);
+  background: var(--color-bg);
+  color: var(--color-text);
+}
+
+.tap-search-call:disabled {
+  color: var(--color-sub-text);
+  cursor: default;
+}
+
+.tap-search-cancel {
+  border: 0;
+  background: none;
+  color: var(--color-sub-text);
+  text-decoration: underline;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tap-search-waves span { animation: none; opacity: .3; }
+  .tap-search-waves span:nth-child(2) { transform: scale(.66); }
+  .tap-search-waves span:nth-child(3) { transform: scale(.33); }
+}

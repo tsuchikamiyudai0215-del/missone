@@ -6,7 +6,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { calculateSplit, validateAmount } from '../src/utils.js';
+import { calculateSplit, formatYen, MAX_AMOUNT, validateAmount } from '../src/utils.js';
 import { seedBanks, seedFriends, seedUsers } from './seed.js';
 
 // テーブルの形を変えたら 1 増やす。次の起動時に、古い DB がダミーデータで作り直される
@@ -580,6 +580,7 @@ export function createPaymentRequest({ amount, message = '', requesterAccountNum
 }
 
 function insertPaymentRequest({ amount, message, requesterAccountNumber }) {
+  if (amount > MAX_AMOUNT) throw new PaymentRequestError(`1回の上限は${formatYen(MAX_AMOUNT)}です。`);
   const paymentRequestId = randomUUID();
   db.prepare(
     'INSERT INTO paymentRequests (paymentRequestId, amount, message, requesterAccountNumber, createdAt) VALUES (?, ?, ?, ?, ?)',
@@ -704,6 +705,7 @@ export class SplitError extends Error {
 export function createSplit({ name, totalAmount, peopleCount, organizerAccountNumber }) {
   const trimmedName = typeof name === 'string' ? name.trim() : '';
   if (!trimmedName || trimmedName.length > 30) throw new SplitError('名前は1〜30文字で入力してください。');
+  if (totalAmount > MAX_AMOUNT) throw new SplitError(`合計金額の上限は${formatYen(MAX_AMOUNT)}です。`);
   const result = calculateSplit(totalAmount, peopleCount);
   if (!result) throw new SplitError('合計金額と人数を確認してください。');
   if (!getUser(organizerAccountNumber)) throw new SplitError('ユーザーが見つかりません。');

@@ -20,6 +20,19 @@
 | 割り勘作成 | `/split` | 名前・合計金額・人数から1人分を計算し、リンクを1つ作る |
 | 割り勘リンク | `/split/:splitId` | 作った人にはリンクを、他の人には1人分の支払い画面を表示する |
 | 割り勘の状況 | `/split/:splitId/status` | 誰が払ったかと、あと何人かを表示する(作った人だけ) |
+| かざして送金 | `/tap` | 「送金する」の中で選ぶ。金額を決めて、相手の窓に近づけて送る |
+
+### 金額の上限
+
+- 送金・URLで送金・かざして送金・請求は、1回1,000,000円まで。割り勘は合計で1,000,000円まで(`src/utils.js` の `MAX_AMOUNT`)
+
+### かざして送金のルール
+
+- 送る人は「送金する」→「かざして送る」で金額を決め、相手の窓に横から近づける
+- 受け取る人は、ログインしてアプリを開いているだけでよい(どの画面でもよいが、隠れている窓では受け取れない)
+- お金が動くのは、相手が「受け取る」を押したときだけ。「受け取らない」は閉じるだけで、何も起きない
+- タブではなく**別々のウィンドウ**で、別の人としてログインして使う
+- 本物の NFC ではなく、同じパソコンの窓の位置で近さを見るデモ。スマホ2台のときは「相手の画面に知らせる」を使う
 
 ### 割り勘のルール
 
@@ -167,6 +180,7 @@ npm run db:demo
 | `GET /api/payment-requests` | 自分が作った請求の一覧を `{ paymentRequests }` で返す。再発行済みの古い請求は含めず、`reissueCount` に回数を付ける。古い請求は、詳細の `previousRequests` で見られる |
 | `POST /api/payment-requests/:paymentRequestId/pay` | `payerAccountNumber` を受け取り、DB上の金額と残高で検証する。残高・取引・請求状態を一括更新し `{ paymentRequest }` を返す。同一支払者の再送は更新せず既存の結果を返す。72時間を過ぎた請求は 410 で断る |
 | `POST /api/payment-requests/:paymentRequestId/reissue` | `requesterAccountNumber` を受け取り、期限切れの請求を作り直して新しい `{ paymentRequest }` を返す |
+| `POST /api/tap` ほか | かざして送金。窓の位置を伝えて相手とつながる(DB には残さない。くわしくは `server/tap.js`) |
 | `GET /api/splits` | 自分が作った割り勘の一覧を `{ splits }` で返す |
 | `POST /api/splits` | `name`, `totalAmount`, `peopleCount`(作る人を含む)から割り勘を作り、`{ split }` を返す |
 | `GET /api/splits/:splitId` | `{ split }` を返す。`status` は `open` / `full`(全員支払い済み) / `expired`。払った人の一覧 `payments` は作った人にだけ返す |
