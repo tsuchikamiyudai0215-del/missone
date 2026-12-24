@@ -31,10 +31,18 @@
   --font-m: 14px;
   --font-l: 16px;
   --font-xl: 28px;
+
+  /* 画面の上の、時計やカメラと重なる部分の高さ */
+  --safe-top: env(safe-area-inset-top, 0px);
 }
 
 * {
   box-sizing: border-box;
+}
+
+/* スクロールバーの場所をいつも空けておく(長い画面と短い画面を行き来しても、横にずれない) */
+html {
+  scrollbar-gutter: stable;
 }
 
 body {
@@ -43,6 +51,28 @@ body {
   font-family: system-ui, -apple-system, 'Hiragino Sans', 'Yu Gothic UI', sans-serif;
   font-size: var(--font-l);
   color: var(--color-text);
+  /* 画面の文字は選択・コピーできないようにする(入力欄と、下の共有用リンクの枠は除く) */
+  -webkit-user-select: none;
+  user-select: none;
+  cursor: default;
+}
+
+/* ブラウザは、ポップアップ(dialog)の中だけ選択できるように戻すので、ここでも止める */
+dialog {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* 文字を選択できる場所。共有用リンクの枠を増やしたら、ここにも足す */
+input,
+textarea,
+.request-link-card-url,
+.request-status-card-link-url:not(.request-status-card-link-url-expired),
+.split-link-card-url,
+.transfer-link-url,
+.transaction-detail-dialog-url:not(.transaction-detail-dialog-url-expired) {
+  -webkit-user-select: text;
+  user-select: text;
 }
 
 /* パソコンで見てもスマホの幅で表示する */
@@ -60,6 +90,16 @@ body {
 .screen h1 {
   margin: 0 0 var(--space);
   font-size: 20px;
+}
+
+/* 「読み込んでいます…」の文字。すぐ終わるときは出さない(一瞬だけ出て、ちらつくため) */
+.loading-text {
+  animation: loading-text-show 0s .4s both;
+}
+
+@keyframes loading-text-show {
+  from { visibility: hidden; }
+  to { visibility: visible; }
 }
 
 /* 未実装の場所の目印(components/Todo.jsx) */

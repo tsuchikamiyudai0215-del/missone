@@ -52,7 +52,7 @@ function TransferScreen({ userId }) {
         <p role={status === 'error' ? 'alert' : 'status'}>
           {status === 'error'
             ? '最新の残高を取得できません。'
-            : '最新の残高を取得しています…'}
+            : '最新の残高を読み込んでいます…'}
         </p>
 
         {status === 'error' && (
@@ -244,7 +244,7 @@ function TransferForm({ recipient, balance }) {
         ) : (
           <p role="status">
             {refreshing
-              ? '最新の残高を取得しています…'
+              ? '最新の残高を読み込んでいます…'
               : '最新の残高を確認できません。'}
           </p>
         )}
@@ -280,7 +280,7 @@ function TransferForm({ recipient, balance }) {
 
         {sending && (
           <p role="status">
-            送金処理中…
+            送金しています…
           </p>
         )}
 
@@ -307,7 +307,7 @@ function TransferForm({ recipient, balance }) {
             </h2>
 
             <p id="transfer-confirm-description">
-              本当に送信しますか？
+              本当に送金しますか？
             </p>
 
             <div className="transfer-confirm-buttons">

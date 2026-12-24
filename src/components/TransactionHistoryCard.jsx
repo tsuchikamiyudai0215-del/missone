@@ -5,7 +5,7 @@ import './TransactionHistoryCard.css';
 
 const CATEGORY_LABELS = {
   transfer: '送金',
-  receive: '受取',
+  receive: '受け取り',
   request: '請求',
   split: '割り勘',
 };
@@ -31,12 +31,25 @@ function formatSignedAmount(item) {
   return yen;
 }
 
+function getAmountClass(item) {
+  if (item.statusTone === 'inactive' && item.direction === 'none') {
+    return 'transaction-history-card-amount transaction-history-card-amount-inactive';
+  }
+  if (item.direction === 'out') {
+    return 'transaction-history-card-amount transaction-history-card-amount-out';
+  }
+  return 'transaction-history-card-amount transaction-history-card-amount-in';
+}
+
 function getStatusClass(item) {
   if (item.status === 'expired') {
     return 'transaction-history-card-status transaction-history-card-status-expired';
   }
   if (item.status === 'cancelled') {
     return 'transaction-history-card-status transaction-history-card-status-cancelled';
+  }
+  if (item.status === 'reminder') {
+    return 'transaction-history-card-status transaction-history-card-status-reminder';
   }
   if (item.statusTone === 'active') {
     return 'transaction-history-card-status transaction-history-card-status-active';
@@ -63,7 +76,7 @@ export default function TransactionHistoryCard({ item, onSelect }) {
         onClick={() => onSelect(item)}
       >
         <span className="transaction-history-card-type">{categoryLabel}</span>
-        <span className="transaction-history-card-amount">{formatSignedAmount(item)}</span>
+        <span className={getAmountClass(item)}>{formatSignedAmount(item)}</span>
         <span className="transaction-history-card-title">{splitTitle}</span>
         <span className="transaction-history-card-side">
           <span className={getStatusClass(item)}>{item.statusLabel}</span>

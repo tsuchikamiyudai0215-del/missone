@@ -16,10 +16,6 @@
   font-size: 36px;
   font-weight: bold;
 }
-.split-result.is-success .split-result-icon {
-  border-color: var(--color-success);
-  color: var(--color-success);
-}
 .split-result h1 { margin: 0; }
 .split-result p {
   margin: 0;

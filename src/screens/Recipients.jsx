@@ -147,7 +147,7 @@ export default function Recipients() {
         <Link className="recipients-back" to="/">
           ‹ ホーム
         </Link>
-        <h1>送金相手を選択</h1>
+        <h1>送金先を選択</h1>
       </header>
 
       <SendMethodTabs />
@@ -172,7 +172,7 @@ export default function Recipients() {
       <section className="recipients-friends" aria-label="友達一覧">
         <h2 className="recipients-friends-title">友達</h2>
 
-        {loadStatus === 'loading' && <p role="status">友達一覧を読み込んでいます…</p>}
+        {loadStatus === 'loading' && <p className="loading-text" role="status">友達一覧を読み込んでいます…</p>}
 
         {loadStatus === 'error' && (
           <div className="recipients-error">

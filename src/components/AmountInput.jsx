@@ -74,7 +74,7 @@ export default function AmountInput({ value, onChange, error = '', disabled = fa
 
   return (
     <section className="amount-input">
-      <label htmlFor="transfer-amount">送金金額</label>
+      <label htmlFor="transfer-amount">送金額</label>
       <div className="amount-input-box">
         <input
           ref={inputRef}

@@ -37,6 +37,11 @@
   display: block;
 }
 
+/* 配布されたアイコンは周りに透明の余白があるので、絵が丸いっぱいになるまで拡大する */
+.user-icon-image[src^="/provided/human"] {
+  transform: scale(1.46);
+}
+
 .user-icon-initial {
   line-height: 1;
 }

@@ -78,6 +78,8 @@ main          … 完成したステップだけが入る(常に動く状態)
   - クラス名は部品名で始める(例: `.amount-input`, `.amount-input-label`)。他の部品とぶつからないようにするため
 - 画面(`src/screens/`)は部品を並べるだけにする。部品を置く 1 行だけを追加する
 - 書き方は `BalanceCard.jsx` / `BalanceCard.css` をお手本にする
+- サーバーも**機能ごとのフォルダー**(`server/requests/` など)に分けてある。`api.js` に受付、`data.js` に DB の読み書き(SQL)を書く
+- 残高を変えるのは `server/transfers/data.js` の `recordTransfer` だけ。請求や割り勘の支払いも、これを呼ぶ
 - 全員で使うもの(⚠️ 共通と書いてあるファイル、ユーザーデータの形)を変えるときは、先にチームに伝える
 - コンフリクトが起きたら、一人で悩まずにチームで相談する
 

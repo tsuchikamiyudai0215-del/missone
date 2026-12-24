@@ -1,6 +1,6 @@
 // かざして送る画面
 //
-// 金額を入れる → 「本当に送信しますか?」 → 窓を近づける → 相手が「受け取る」を押すと送金完了
+// 金額を入れる → 「本当に送金しますか?」 → 窓を近づける → 相手が「受け取る」を押すと送金完了
 // 相手はアプリを開いているだけでよい(受け取り側の表示は TapReceiver.jsx)。
 // お金が動くのは、相手が「受け取る」を押したときだけ。それまでは、やめても離れても何も起きない。
 import { useEffect, useState } from 'react';
@@ -79,7 +79,7 @@ function TapSendForm({ onConfirm }) {
             onClick={(event) => event.stopPropagation()}
           >
             <h2 id="tap-confirm-title">送金確認</h2>
-            <p id="tap-confirm-description">本当に送信しますか？<br />{validAmount !== null && formatYen(validAmount)}</p>
+            <p id="tap-confirm-description">本当に送金しますか？<br />{validAmount !== null && formatYen(validAmount)}</p>
             <div className="transfer-confirm-buttons">
               <button type="button" className="transfer-confirm-no" onClick={() => setConfirmOpen(false)}>いいえ</button>
               <button type="button" className="transfer-confirm-yes" onClick={confirm}>はい</button>
@@ -118,7 +118,7 @@ function TapSend({ amount, message, onBack }) {
       {error && <p className="tap-notice" role="alert">{error}</p>}
       {state.status === 'searching' && (
         <TapSearch
-          title={`${formatYen(amount)} を送ります`}
+          title={`${formatYen(amount)}を送ります`}
           notice={state.notice}
           calling={calling}
           onCall={() => { call(); setCalling(true); }}

@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useUsers } from '../store/UsersContext.jsx';
 import { useTapReceive } from '../store/tap.js';
 import { formatYen } from '../utils.js';
+import CheckMark from '../components/CheckMark.jsx';
 import TapGlow from '../components/TapGlow.jsx';
 import TapOffer from '../components/TapOffer.jsx';
 import './TapReceiver.css';
@@ -47,8 +48,8 @@ export default function TapReceiver() {
               <section className="tap-result" role="status">
                 {state.status === 'completed' ? (
                   <>
-                    <p className="tap-result-mark" aria-hidden="true">✓</p>
-                    <h2>{formatYen(state.amount)} を受け取りました</h2>
+                    <CheckMark color="var(--color-success)" />
+                    <h2>{formatYen(state.amount)}を受け取りました</h2>
                     <p>{state.partner.name}さんから</p>
                   </>
                 ) : <p>{state.error}</p>}

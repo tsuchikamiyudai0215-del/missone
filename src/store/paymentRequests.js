@@ -85,14 +85,14 @@ export const deadlineFormatter = new Intl.DateTimeFormat('ja-JP', {
 
 /** リンクをコピーしたときに一緒に貼り付けられる文。48時間を過ぎたら催促の文になる */
 export function getShareText(request) {
-  const name = request.requester?.name || '送り主';
+  const name = request.requester?.name || '請求者';
   const amount = formatYen(request.amount);
   return [
     request.isReminderDue
       ? `${name}さんからの${amount}の請求は、お支払いがまだのようです。`
       : `${name}さんから${amount}の請求が届いています。`,
-    ...(request.message ? [`メッセージ:${request.message}`] : []),
-    `お支払い期限:${deadlineFormatter.format(new Date(request.expiresAt))}`,
+    ...(request.message ? [`メッセージ：${request.message}`] : []),
+    `お支払い期限：${deadlineFormatter.format(new Date(request.expiresAt))}`,
     '',
     getPaymentLink(request.paymentRequestId),
   ].join('\n');

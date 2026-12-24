@@ -1,4 +1,7 @@
 .transaction-history-card {
+  --status-pending-color: #1971c2;
+  --status-reminder-color: #b45309;
+  --status-expired-color: #8e2a4e;
   border: 1px solid var(--color-border);
   border-radius: var(--radius);
   background: var(--color-bg);
@@ -39,13 +42,13 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 50px;
-  padding: 4px 6px;
+  min-width: 62px;
+  padding: 4px 8px;
   border-radius: 6px;
   background: var(--color-bg-card);
   color: var(--color-text);
-  font-size: var(--font-s);
-  font-weight: 700;
+  font-size: 13px;
+  font-weight: 600;
   line-height: 1.3;
   white-space: nowrap;
 }
@@ -58,15 +61,23 @@
 
 .transaction-history-card-amount {
   flex-shrink: 0;
-  font-size: var(--font-l);
+  font-size: 18px;
   font-weight: 700;
-  line-height: 1.3;
+  line-height: 1.25;
   color: var(--color-text);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
-.transaction-history-card-inactive .transaction-history-card-amount {
+.transaction-history-card-amount-in {
+  color: var(--color-text);
+}
+
+.transaction-history-card-amount-out {
+  color: var(--color-error);
+}
+
+.transaction-history-card-amount-inactive {
   color: var(--color-sub-text);
 }
 
@@ -91,34 +102,44 @@
   flex-shrink: 0;
   display: grid;
   justify-items: end;
-  gap: 3px;
+  gap: 4px;
 }
 
 .transaction-history-card-status {
-  font-size: var(--font-s);
-  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  color: var(--color-bg);
+  font-size: 12px;
+  font-weight: 600;
   line-height: 1.3;
   white-space: nowrap;
 }
 
 .transaction-history-card-status-active {
-  color: var(--color-warning);
+  background: var(--status-pending-color);
+}
+
+.transaction-history-card-status-reminder {
+  background: var(--status-reminder-color);
 }
 
 .transaction-history-card-status-completed {
-  color: var(--color-text);
+  background: var(--color-success);
 }
 
 .transaction-history-card-status-expired {
-  color: var(--color-error);
+  background: var(--status-expired-color);
 }
 
 .transaction-history-card-status-cancelled {
-  color: var(--color-sub-text);
+  background: var(--color-sub-text);
 }
 
 .transaction-history-card-date {
-  font-size: var(--font-s);
+  font-size: 11px;
   line-height: 1.3;
   color: var(--color-sub-text);
   font-variant-numeric: tabular-nums;

@@ -1,4 +1,7 @@
-// サーバー(バック)の入り口
+// サーバー(バック)の入り口。ログインを確かめて、機能ごとのフォルダーの受付(api.js)につなぐ
+//
+//   users/ 人・残高   transfers/ 送金   requests/ 請求   transferLinks/ 送金リンク   splits/ 割り勘   history/ 履歴
+//   どのフォルダーも、api.js が受付、data.js が DB の読み書き
 //
 //   POST /api/login                              … ログインする { accountNumber, password } → { token }。以後は Authorization: Bearer で token を送る
 //   POST /api/passkeys/login-options、/login     … 顔・指紋でログインする
@@ -8,9 +11,11 @@
 //   GET  /api/users                              … ユーザの一覧を返す(残高などは自分の分だけ)
 //   GET  /api/friends                            … 自分が登録しているフレンドの一覧を返す
 //   GET  /api/banks                              … 銀行の一覧を返す
+//   POST /api/users/icon                         … 自分のアイコンを変える。{ icon } を受け取り、ユーザの一覧を返す
 //   GET  /api/recipients/search                  … 銀行コードと口座番号(7桁)から送金先を検索する
 //   POST /api/transfers                          … 送金する。{ requestId, fromAccountNumber, toAccountNumber, amount, message } を受け取り、
 //                                                  送金後のユーザの一覧を返す
+//   GET  /api/received?after=送金ID              … その送金より後に、自分に届いたお金を返す(届いた知らせに使う)
 //   GET  /api/payment-requests                   … 請求の一覧を返す(自分が作った分だけ)
 //   GET  /api/payment-requests/:paymentRequestId … 請求 1 件の詳細を返す
 //   POST /api/payment-requests                   … 請求を作る
@@ -33,16 +38,18 @@
 import express from 'express';
 import { login, logout, requireLogin } from './auth.js';
 import { passkeyLoginRouter, passkeyRouter } from './passkeys.js';
-import { transferLinksRouter } from './transferLinks.js';
 import { tapRouter } from './tap.js';
-import { findRecipientByAccount, getBanks, getFriends, getUsers, transfer, TransferError, createPaymentRequest, getPaymentRequest, getPaymentRequests, getPreviousRequests, payPaymentRequest, PaymentRequestError, reissuePaymentRequest, getRequestNotices, markNoticeSeen, createSplit, getSplit, getSplits, paySplit, SplitError, getTransactionHistory } from './db.js';
+import { historyRouter } from './history/api.js';
+import { requestsRouter } from './requests/api.js';
+import { splitsRouter } from './splits/api.js';
+import { transferLinksRouter } from './transferLinks/api.js';
+import { transfersRouter } from './transfers/api.js';
+import { usersRouter } from './users/api.js';
 
 const PORT = 3000; // 変えるときは vite.config.js の proxy も直す
 
 const app = express();
 app.use(express.json());
-
-const toPublicUser = ({ accountNumber, name, icon }) => ({ accountNumber, name, icon });
 
 app.post('/api/login', (req, res) => {
   const { accountNumber, password } = req.body ?? {};
@@ -68,195 +75,16 @@ app.use('/api/passkeys', passkeyRouter);
 app.use('/api/transfer-links', transferLinksRouter);
 app.use('/api/tap', tapRouter);
 
-/** 自分は全部の項目、他の人は名前・アイコン・口座番号だけを返す */
-function sendUsers(req, res, status = 200) {
-  const users = getUsers().map((user) => (user.accountNumber === req.accountNumber ? user : toPublicUser(user)));
-  res.status(status).set('Cache-Control', 'no-store').json({ users, currentAccountNumber: req.accountNumber });
-}
-
-app.get('/api/users', (req, res) => sendUsers(req, res));
-
-app.get('/api/friends', (req, res) => {
-  res.set('Cache-Control', 'no-store').json({ friends: getFriends(req.accountNumber) });
-});
-
-app.get('/api/banks', (req, res) => {
-  res.set('Cache-Control', 'no-store').json({ banks: getBanks() });
-});
-
-app.get('/api/recipients/search', (req, res) => {
-  const bankCode = typeof req.query.bankCode === 'string' ? req.query.bankCode.trim() : '';
-  const accountNumber = typeof req.query.accountNumber === 'string' ? req.query.accountNumber.trim() : '';
-  if (!bankCode) {
-    return res.status(400).json({ error: '銀行を選択してください。' });
-  }
-  if (!/^\d{7}$/.test(accountNumber)) {
-    return res.status(400).json({ error: '口座番号は7桁の数字で入力してください。' });
-  }
-  const recipient = findRecipientByAccount({ bankCode, accountNumber });
-  if (recipient && recipient.accountNumber === req.accountNumber) {
-    return res.status(400).json({ error: '自分の口座には送金できません。' });
-  }
-  res.set('Cache-Control', 'no-store').json({ recipient });
-});
-
-app.get('/api/history', (req, res) => {
-  res.set('Cache-Control', 'no-store').json({ items: getTransactionHistory(req.accountNumber) });
-});
-
-app.get('/api/payment-requests', (req, res) => {
-  res.set('Cache-Control', 'no-store').json({ paymentRequests: getPaymentRequests(req.accountNumber) });
-});
-
-app.get('/api/payment-requests/:paymentRequestId', (req, res) => {
-  const paymentRequest = getPaymentRequest(req.params.paymentRequestId);
-  if (!paymentRequest) return res.status(404).json({ error: '請求が見つかりません' });
-  // 再発行する前の請求は、請求した本人にだけ見せる
-  if (paymentRequest.requesterAccountNumber === req.accountNumber) {
-    paymentRequest.previousRequests = getPreviousRequests(paymentRequest.paymentRequestId);
-  }
-  res.set('Cache-Control', 'no-store').json({ paymentRequest });
-});
-
-app.post('/api/payment-requests/:paymentRequestId/pay', (req, res) => {
-  try {
-    const paymentRequest = payPaymentRequest({
-      paymentRequestId: req.params.paymentRequestId,
-      payerAccountNumber: req.accountNumber,
-    });
-    res.set('Cache-Control', 'no-store').json({ paymentRequest });
-  } catch (error) {
-    if (error instanceof PaymentRequestError) return res.status(error.status ?? 400).json({ error: error.message });
-    throw error;
-  }
-});
-
-app.post('/api/transfers', (req, res) => {
-  const { requestId, toAccountNumber, amount, message = '' } = req.body ?? {};
-  if (
-    typeof requestId !== 'string' ||
-    requestId === '' ||
-    requestId.length > 100 ||
-    typeof toAccountNumber !== 'string' ||
-    typeof amount !== 'number' ||
-    typeof message !== 'string'
-  ) {
-    return res.status(400).json({ error: '送金の内容が正しくありません' });
-  }
-  const trimmedMessage = message.trim();
-  if (trimmedMessage.length > 100) {
-    return res.status(400).json({ error: 'メッセージは100文字以内で入力してください' });
-  }
-  try {
-    transfer({ requestId, fromAccountNumber: req.accountNumber, toAccountNumber, amount, message: trimmedMessage });
-  } catch (error) {
-    if (error instanceof TransferError) return res.status(400).json({ error: error.message });
-    throw error;
-  }
-  sendUsers(req, res, 201);
-});
-
-function handleCreatePaymentRequest(req, res, responseKey) {
-  const { amount, message = '' } = req.body ?? {};
-  try {
-    const request = createPaymentRequest({ amount, message, requesterAccountNumber: req.accountNumber });
-    res.status(201).json({ [responseKey]: request });
-  } catch (error) {
-    if (error instanceof PaymentRequestError) return res.status(400).json({ error: error.message });
-    throw error;
-  }
-}
-
-app.post('/api/payment-requests', (req, res) => handleCreatePaymentRequest(req, res, 'paymentRequest'));
-app.post('/api/requests', (req, res) => handleCreatePaymentRequest(req, res, 'request'));
-
-app.get('/api/requests/:paymentRequestId', (req, res) => {
-  const { paymentRequestId } = req.params;
-  if (paymentRequestId.length > 100) {
-    return res.status(400).json({ error: '請求IDが正しくありません。' });
-  }
-  const request = getPaymentRequest(paymentRequestId);
-  if (!request) return res.status(404).json({ error: '請求情報が見つかりません。' });
-  res.set('Cache-Control', 'no-store').json({ request });
-});
-
-function sendPaymentRequestError(res, error) {
-  if (!(error instanceof PaymentRequestError)) throw error;
-  res.status(error.status ?? 400).json({ error: error.message });
-}
-
-// 期限切れの請求を再発行する { requesterAccountNumber } → 新しい請求を返す
-app.post('/api/payment-requests/:paymentRequestId/reissue', (req, res) => {
-  try {
-    const paymentRequest = reissuePaymentRequest({
-      paymentRequestId: req.params.paymentRequestId,
-      requesterAccountNumber: req.accountNumber,
-    });
-    res.status(201).set('Cache-Control', 'no-store').json({ paymentRequest });
-  } catch (error) {
-    sendPaymentRequestError(res, error);
-  }
-});
-
-// 請求した人への通知。includeSeen=1 で確認済みのバナーも取得する。
-app.get('/api/request-notices', (req, res) => {
-  res.set('Cache-Control', 'no-store').json({ notices: getRequestNotices(req.accountNumber, { includeSeen: req.query.includeSeen === '1' }) });
-});
-
-// 通知を見たことを記録する。hide=true なら同じ種類のバナーも非表示にする。
-app.post('/api/request-notices/:paymentRequestId/seen', (req, res) => {
-  try {
-    markNoticeSeen({
-      paymentRequestId: req.params.paymentRequestId,
-      requesterAccountNumber: req.accountNumber,
-      kind: req.body?.kind,
-      hide: req.body?.hide === true,
-    });
-    res.json({ ok: true });
-  } catch (error) {
-    sendPaymentRequestError(res, error);
-  }
-});
-
-// 割り勘
-const sendSplit = (res, split, status = 200) => res.status(status).set('Cache-Control', 'no-store').json({ split });
-
-function sendSplitError(res, error) {
-  if (!(error instanceof SplitError)) throw error;
-  res.status(error.status).json({ error: error.message });
-}
-
-app.get('/api/splits', (req, res) => {
-  res.set('Cache-Control', 'no-store').json({ splits: getSplits(req.accountNumber) });
-});
-
-app.post('/api/splits', (req, res) => {
-  const { name, totalAmount, peopleCount } = req.body ?? {};
-  try {
-    sendSplit(res, createSplit({ name, totalAmount, peopleCount, organizerAccountNumber: req.accountNumber }), 201);
-  } catch (error) {
-    sendSplitError(res, error);
-  }
-});
-
-app.get('/api/splits/:splitId', (req, res) => {
-  const split = getSplit(req.params.splitId, req.accountNumber);
-  if (!split) return res.status(404).json({ error: '割り勘が見つかりません。' });
-  sendSplit(res, split);
-});
-
-app.post('/api/splits/:splitId/pay', (req, res) => {
-  try {
-    sendSplit(res, paySplit({ splitId: req.params.splitId, payerAccountNumber: req.accountNumber }));
-  } catch (error) {
-    sendSplitError(res, error);
-  }
-});
+app.use('/api', usersRouter);
+app.use('/api', transfersRouter);
+app.use('/api', requestsRouter);
+app.use('/api', splitsRouter);
+app.use('/api', historyRouter);
 
 // 予想外のエラー。詳しい内容はターミナルにだけ出す
 app.use((error, req, res, next) => {
   console.error(error);
-  res.status(error.status ?? 500).json({ error: 'サーバーでエラーが起きました' });
+  res.status(error.status ?? 500).json({ error: 'サーバーでエラーが起きました。' });
 });
 
 app.listen(PORT, '127.0.0.1', (error) => {

@@ -19,6 +19,7 @@
 //   /split              → 割り勘を作る
 //   /split/番号         → 割り勘のリンク(作った人にはリンクの表示、他の人には支払い画面)
 //   /split/番号/status  → 割り勘の支払い状況(作った人だけ)
+//   /settings           → 設定
 //
 // 画面を移動するときは、部品の中で useNavigate() を使う。
 //   const navigate = useNavigate();
@@ -28,6 +29,8 @@
 //    <Route> を 1 行追加する。
 
 import { Routes, Route, Navigate } from 'react-router';
+import BottomTabs from './components/BottomTabs.jsx';
+import ReceivedNotice from './components/ReceivedNotice.jsx';
 import Home from './screens/Home.jsx';
 import Recipients from './screens/Recipients.jsx';
 import Transfer from './screens/Transfer.jsx';
@@ -46,12 +49,15 @@ import Split from './screens/Split.jsx';
 import SplitStatus from './screens/SplitStatus.jsx';
 import Tap from './screens/Tap.jsx';
 import TapReceiver from './screens/TapReceiver.jsx';
+import Settings from './screens/Settings.jsx';
 
 export default function App() {
   return (
     <>
     {/* どの画面を開いていても、かざして受け取れるようにする */}
     <TapReceiver />
+    {/* お金が届いたことを、どの画面でも知らせる */}
+    <ReceivedNotice />
     <Routes>
       <Route path="/" element={<Home />} />
       <Route path="/recipients" element={<Recipients />} />
@@ -71,9 +77,12 @@ export default function App() {
       <Route path="/split/:splitId" element={<Split />} />
       <Route path="/split/:splitId/status" element={<SplitStatus />} />
       <Route path="/request-status/:requestId" element={<RequestStatus />} />
+      <Route path="/settings" element={<Settings />} />
       {/* 知らない URL はホームに戻す */}
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+    {/* どの画面でも下に出るタブ */}
+    <BottomTabs />
     </>
   );
 }

@@ -1,7 +1,7 @@
 // 取引履歴画面(送金・受取・URL送金・請求・割り勘の統合履歴) URL: /request-history
 
-import { useEffect, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link, useSearchParams } from 'react-router';
 import { getTransactionHistory } from '../store/history.js';
 import { getRequestNotices } from '../store/paymentRequests.js';
 import { useUsers } from '../store/UsersContext.jsx';
@@ -18,8 +18,7 @@ function getEmptyMessage(noticeFilter, activeTab) {
 }
 
 export default function RequestHistory() {
-  const { currentUser } = useUsers();
-  const navigate = useNavigate();
+  const { currentUser, refreshUsers } = useUsers();
   const [searchParams] = useSearchParams();
   const noticeFilter = ['reminder', 'expired'].includes(searchParams.get('notice'))
     ? searchParams.get('notice')
@@ -28,7 +27,8 @@ export default function RequestHistory() {
   const [items, setItems] = useState([]);
   const [selectedItem, setSelectedItem] = useState(null);
   const [status, setStatus] = useState('loading');
-  const [retry, setRetry] = useState(0);
+  const [reloadToken, setReloadToken] = useState(0);
+  const silentReloadRef = useRef(false);
 
   const accountNumber = currentUser?.accountNumber;
 
@@ -36,7 +36,9 @@ export default function RequestHistory() {
     if (!accountNumber) return undefined;
     const controller = new AbortController();
     let active = true;
-    setStatus('loading');
+    const isSilent = silentReloadRef.current;
+    silentReloadRef.current = false;
+    if (!isSilent) setStatus('loading');
 
     const historyPromise = getTransactionHistory(controller.signal);
     const noticesPromise = noticeFilter
@@ -53,33 +55,44 @@ export default function RequestHistory() {
     Promise.all([historyPromise, noticesPromise])
       .then(([rows, noticeIds]) => {
         if (!active) return;
-        if (noticeIds) {
-          setItems(
-            rows.filter(
-              (item) =>
-                item.isRequester &&
-                item.paymentRequestId &&
-                noticeIds.has(item.paymentRequestId) &&
-                item.status !== 'paid' &&
-                (noticeFilter === 'expired'
-                  ? item.status === 'expired'
-                  : item.status === 'reminder'),
-            ),
-          );
-        } else {
-          setItems(rows);
-        }
+        const nextItems = noticeIds
+          ? rows.filter(
+            (item) =>
+              item.isRequester &&
+              item.paymentRequestId &&
+              noticeIds.has(item.paymentRequestId) &&
+              item.status !== 'paid' &&
+              (noticeFilter === 'expired'
+                ? item.status === 'expired'
+                : item.status === 'reminder'),
+          )
+          : rows;
+        setItems(nextItems);
+        setSelectedItem((prev) => {
+          if (!prev) return null;
+          return rows.find((row) => row.id === prev.id) ?? prev;
+        });
         setStatus('ready');
       })
       .catch((error) => {
-        if (active && error?.name !== 'AbortError') setStatus('error');
+        if (active && error?.name !== 'AbortError' && !isSilent) {
+          setStatus('error');
+        }
       });
 
     return () => {
       active = false;
       controller.abort();
     };
-  }, [accountNumber, retry, noticeFilter]);
+  }, [accountNumber, reloadToken, noticeFilter]);
+
+  const handleDialogUpdated = useCallback(({ refreshBalance = false } = {}) => {
+    silentReloadRef.current = true;
+    setReloadToken((value) => value + 1);
+    if (refreshBalance) {
+      refreshUsers().catch(() => {});
+    }
+  }, [refreshUsers]);
 
   const visibleItems = noticeFilter
     ? items
@@ -90,18 +103,6 @@ export default function RequestHistory() {
         : items;
 
   const handleSelect = (item) => {
-    if (item.isSplitOrganizer && item.splitId) {
-      navigate(`/split/${encodeURIComponent(item.splitId)}/status`);
-      return;
-    }
-    if (item.isRequester && item.paymentRequestId) {
-      navigate(`/request-status/${encodeURIComponent(item.paymentRequestId)}`);
-      return;
-    }
-    if (item.isLinkSender && item.transferLinkId) {
-      navigate(`/transfer-link/${encodeURIComponent(item.transferLinkId)}`);
-      return;
-    }
     setSelectedItem(item);
   };
 
@@ -127,7 +128,7 @@ export default function RequestHistory() {
 
       {!noticeFilter && <HistoryTabs activeTab={activeTab} onChange={setActiveTab} />}
 
-      {status === 'loading' && <p role="status">取引履歴を読み込んでいます…</p>}
+      {status === 'loading' && <p className="loading-text" role="status">取引履歴を読み込んでいます…</p>}
 
       {status === 'error' && (
         <div className="request-history-error">
@@ -135,7 +136,7 @@ export default function RequestHistory() {
           <button
             type="button"
             className="request-history-retry"
-            onClick={() => setRetry((value) => value + 1)}
+            onClick={() => setReloadToken((value) => value + 1)}
           >
             再取得
           </button>
@@ -158,7 +159,10 @@ export default function RequestHistory() {
 
       {selectedItem && (
         <TransactionDetailDialog
+          key={selectedItem.id}
           item={selectedItem}
+          currentUser={currentUser}
+          onUpdated={handleDialogUpdated}
           onClose={() => setSelectedItem(null)}
         />
       )}

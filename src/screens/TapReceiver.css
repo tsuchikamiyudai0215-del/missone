@@ -21,7 +21,7 @@
 /* 「〇〇さんが送ろうとしています」の知らせ */
 .tap-receiver-caller {
   position: fixed;
-  top: var(--space);
+  top: calc(var(--space) + var(--safe-top));
   left: 50%;
   z-index: 10000;
   display: flex;
@@ -66,18 +66,6 @@
 .tap-result h2,
 .tap-result p {
   margin: 0;
-}
-
-.tap-result .tap-result-mark {
-  display: grid;
-  place-items: center;
-  width: 84px;
-  height: 84px;
-  border: 5px solid var(--color-success);
-  border-radius: 50%;
-  color: var(--color-success);
-  font-size: 44px;
-  font-weight: 700;
 }
 
 .tap-result-close {

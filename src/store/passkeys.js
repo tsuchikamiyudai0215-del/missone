@@ -33,11 +33,16 @@ export async function isPasskeyRegistered() {
   return (await call('')).registered;
 }
 
-/** ログイン中の人の顔・指紋を登録する */
-export async function registerPasskey() {
-  const { challengeId, options } = await call('/register-options', {});
+/** ログイン中の人の顔・指紋を登録する。登録済みなら、新しいものに置きかえる。password は今のパスワード */
+export async function registerPasskey(password) {
+  const { challengeId, options } = await call('/register-options', { password });
   const response = await startRegistration({ optionsJSON: options }).catch(error => { throw toMessage(error); });
   await call('/register', { challengeId, response });
+}
+
+/** ログイン中の人の顔・指紋の登録を解除する。password は今のパスワード */
+export async function unregisterPasskey(password) {
+  await call('/unregister', { password });
 }
 
 /** 顔・指紋でログインし、合鍵(トークン)を返す */

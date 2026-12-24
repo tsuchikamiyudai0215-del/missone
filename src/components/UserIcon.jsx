@@ -20,14 +20,14 @@ export default function UserIcon({ user, size = 'md' }) {
         <img
           className="user-icon-image"
           src={user.icon}
-          alt={`${name || 'ユーザ'}のアイコン`}
+          alt={`${name || 'ユーザー'}のアイコン`}
           onError={() => setFailedSrc(user.icon)}
         />
       ) : (
         <span
           className="user-icon-initial"
           role="img"
-          aria-label={`${name || 'ユーザ'}のアイコン`}
+          aria-label={`${name || 'ユーザー'}のアイコン`}
         >
           {initial}
         </span>

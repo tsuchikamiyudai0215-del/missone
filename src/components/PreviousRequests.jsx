@@ -11,7 +11,7 @@ export default function PreviousRequests({ requests = [] }) {
   if (requests.length === 0) return null;
   return (
     <section className="previous-requests">
-      <h2>以前のリンク(再発行済み)</h2>
+      <h2>以前のリンク（再発行済み）</h2>
       <ul>
         {requests.map((request, index) => (
           <li key={request.paymentRequestId}>
