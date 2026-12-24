@@ -8,6 +8,7 @@
 //   GET  /api/users                              … ユーザの一覧を返す(残高などは自分の分だけ)
 //   GET  /api/friends                            … 自分が登録しているフレンドの一覧を返す
 //   GET  /api/banks                              … 銀行の一覧を返す
+//   POST /api/users/icon                         … 自分のアイコンを変える。{ icon } を受け取り、ユーザの一覧を返す
 //   GET  /api/recipients/search                  … 銀行コードと口座番号(7桁)から送金先を検索する
 //   POST /api/transfers                          … 送金する。{ requestId, fromAccountNumber, toAccountNumber, amount, message } を受け取り、
 //                                                  送金後のユーザの一覧を返す
@@ -36,7 +37,7 @@ import { login, logout, requireLogin } from './auth.js';
 import { passkeyLoginRouter, passkeyRouter } from './passkeys.js';
 import { transferLinksRouter } from './transferLinks.js';
 import { tapRouter } from './tap.js';
-import { findRecipientByAccount, getBanks, getFriends, getUsers, transfer, TransferError, createPaymentRequest, getPaymentRequest, getPaymentRequests, getPreviousRequests, payPaymentRequest, PaymentRequestError, reissuePaymentRequest, getRequestNotices, markNoticeSeen, createSplit, getSplit, getSplits, paySplit, SplitError, getTransactionHistory, getReceived } from './db.js';
+import { findRecipientByAccount, getBanks, getFriends, getUsers, transfer, TransferError, createPaymentRequest, getPaymentRequest, getPaymentRequests, getPreviousRequests, payPaymentRequest, PaymentRequestError, reissuePaymentRequest, getRequestNotices, markNoticeSeen, createSplit, getSplit, getSplits, paySplit, SplitError, getTransactionHistory, getReceived, updateIcon } from './db.js';
 
 const PORT = 3000; // 変えるときは vite.config.js の proxy も直す
 
@@ -76,6 +77,19 @@ function sendUsers(req, res, status = 200) {
 }
 
 app.get('/api/users', (req, res) => sendUsers(req, res));
+
+// 選べるアイコン(src/components/IconDialog.jsx と合わせる)。空は「名前の1文字目」
+const ICON_PATTERN = /^(\/provided\/human[1-6]\.png\.png)?$/;
+
+app.post('/api/users/icon', (req, res) => {
+  const { icon } = req.body ?? {};
+  // 決まった画像だけを受け付ける(外部の画像の URL などを、他の人の画面に出させないため)
+  if (typeof icon !== 'string' || !ICON_PATTERN.test(icon)) {
+    return res.status(400).json({ error: 'このアイコンは選べません。' });
+  }
+  updateIcon(req.accountNumber, icon);
+  sendUsers(req, res);
+});
 
 app.get('/api/friends', (req, res) => {
   res.set('Cache-Control', 'no-store').json({ friends: getFriends(req.accountNumber) });

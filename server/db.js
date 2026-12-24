@@ -839,6 +839,11 @@ const SELECT_SETTLED_TRANSFERS = `
   WHERE t.fromAccountNumber = ? OR t.toAccountNumber = ?
 `;
 
+/** 本人のアイコンを変える。icon は画像のパス。空なら名前の1文字目を表示する */
+export function updateIcon(accountNumber, icon) {
+  db.prepare('UPDATE users SET icon = ? WHERE accountNumber = ?').run(icon, accountNumber);
+}
+
 /**
  * 自分に届いたお金のうち、送金ID が after より新しいもの(届いた知らせに使う)。
  * 自分で「受け取る」を押した分(送金リンク・かざして送金)は、その場で分かるので入れない。
