@@ -1,6 +1,6 @@
 // 設定:アイコンの変更
 //
-// 画像は配布された素材。Git に上げられないので、各自のパソコンの public/provided/ に置く。
+// 画像はこのアプリ用に作ったもので、public/icons/ にある(配布された素材ではないので、Git に上げてよい)。
 // 選べる画像を変えるときは、server/users/api.js の ICON_PATTERN も直す
 import { useState } from 'react';
 import { useUsers } from '../store/UsersContext.jsx';
@@ -9,11 +9,15 @@ import SettingsDialog from './SettingsDialog.jsx';
 import UserIcon from './UserIcon.jsx';
 import './IconDialog.css';
 
-const ICONS = [1, 2, 3, 4, 5, 6].map((number) => ({
-  label: `アイコン${number}`,
-  src: `/provided/human${number}.png.png`,
-}));
-const OPTIONS = [{ label: '名前の1文字目', src: '' }, ...ICONS];
+const OPTIONS = [
+  { label: '名前の1文字目', src: '' },
+  { label: 'ねこ', src: '/icons/cat.svg' },
+  { label: 'いぬ', src: '/icons/dog.svg' },
+  { label: 'うさぎ', src: '/icons/rabbit.svg' },
+  { label: 'くま', src: '/icons/bear.svg' },
+  { label: 'ペンギン', src: '/icons/penguin.svg' },
+  { label: 'きつね', src: '/icons/fox.svg' },
+];
 
 async function saveIcon(icon) {
   const response = await apiFetch('/api/users/icon', {
@@ -32,7 +36,6 @@ export default function IconDialog({ onClose }) {
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [imageMissing, setImageMissing] = useState(false);
 
   function handleSelect(src) {
     setSelected(src);
@@ -66,8 +69,7 @@ export default function IconDialog({ onClose }) {
       <div className="icon-dialog-preview">
         <UserIcon user={{ ...currentUser, icon: selected }} size="lg" />
       </div>
-      {/* 画像の読み込みの失敗は、外側へは onErrorCapture でだけ伝わる */}
-      <div className="icon-dialog-options" role="group" aria-label="アイコンを選ぶ" onErrorCapture={() => setImageMissing(true)}>
+      <div className="icon-dialog-options" role="group" aria-label="アイコンを選ぶ">
         {OPTIONS.map(({ label, src }) => (
           <button key={label} type="button" aria-label={label} aria-pressed={selected === src} disabled={busy} onClick={() => handleSelect(src)}>
             <UserIcon user={{ ...currentUser, icon: src }} />
@@ -81,11 +83,6 @@ export default function IconDialog({ onClose }) {
           </span>
         </button>
       </div>
-      {imageMissing && (
-        <p className="settings-dialog-note">
-          アイコンの画像がこのパソコンにありません。public/provided に画像を置いてください。
-        </p>
-      )}
       {notice && <p className="settings-dialog-note" role="status">{notice}</p>}
       {error && <p className="settings-dialog-error" role="alert">{error}</p>}
       <div className="settings-dialog-buttons">

@@ -74,7 +74,7 @@ node -v
 ## はじめかた
 
 1. このリポジトリを Clone する
-2. 配布された画像があれば `public/provided/` に置く(Git には上がりません)。設定で選ぶアイコンは、`human1.png.png`〜`human6.png.png` をこの名前のまま置く。ないパソコンでは、名前の1文字目が出る
+2. 配布された画像があれば `public/provided/` に置く(Git には上がりません)。設定で選ぶアイコンは `public/icons/` に入っているので、置かなくても使える
 3. `.env.example` をコピーして `.env` を作る(今は不要。必要になったら)
 4. 依存ライブラリを入れる(最初の 1 回と、`package.json` が変わったとき)
 
@@ -227,6 +227,7 @@ missone/
 ├── index.html                 … 土台の HTML(基本触らない)
 ├── vite.config.js             … Vite の設定(基本触らない)
 ├── public/provided/           … 提供画像の置き場(Git に上がらない)
+├── public/icons/              … 設定で選べるアイコン(このアプリ用に作ったもの)
 ├── server/                    … サーバー(バック)                    ⚠️ 共通
 │   ├── index.js                   入り口。機能ごとの受付につなぐ
 │   ├── db.js                      DB を開く・表を作る
