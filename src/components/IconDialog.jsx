@@ -1,7 +1,7 @@
 // 設定:アイコンの変更
 //
 // 画像は配布された素材。Git に上げられないので、各自のパソコンの public/provided/ に置く。
-// 選べる画像を変えるときは、server/index.js の ICON_PATTERN も直す
+// 選べる画像を変えるときは、server/users/api.js の ICON_PATTERN も直す
 import { useState } from 'react';
 import { useUsers } from '../store/UsersContext.jsx';
 import { apiFetch } from '../store/session.js';

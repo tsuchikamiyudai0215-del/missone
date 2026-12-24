@@ -1,8 +1,9 @@
+// 送金リンクの受付
 import { Router } from 'express';
 import {
   cancelTransferLink, createTransferLink, getTransferLink, getTransferLinks,
   receiveTransferLink, TransferLinkError,
-} from './db.js';
+} from './data.js';
 
 export const transferLinksRouter = Router();
 transferLinksRouter.use((req, res, next) => {
