@@ -10,6 +10,7 @@ import UserIcon from '../components/UserIcon.jsx';
 import AccountNumber from '../components/AccountNumber.jsx';
 import UserName from '../components/UserName.jsx';
 import BalanceCard from '../components/BalanceCard.jsx';
+import LogoMark from '../components/LogoMark.jsx';
 import RequestNotifications from '../components/RequestNotifications.jsx';
 import './Home.css';
 
@@ -18,6 +19,9 @@ export default function Home() {
 
   return (
     <main className="screen home">
+      {/* いちばん後ろに、うっすら出すロゴ */}
+      <LogoMark className="home-logo" />
+
       <header className="home-header">
         <h1>ホーム</h1>
         <Link className="home-settings" to="/settings" aria-label="設定">

@@ -1,5 +1,21 @@
 /* ホーム画面のレイアウト(部品の並べ方)。部品の中の見た目は各部品の CSS に書く */
 
+/* ロゴはいちばん後ろに固定する。お知らせが出ても動かず、カードがロゴの上に重なる */
+.home {
+  isolation: isolate; /* ロゴ(z-index: -1)が、画面の白い背景より後ろに行かないようにする */
+}
+
+.home-logo {
+  position: fixed;
+  bottom: calc(129px + env(safe-area-inset-bottom)); /* お知らせがないとき、残高カードと下のタブの真ん中になる */
+  left: 50%;
+  z-index: -1;
+  height: 180px;
+  opacity: .07; /* 濃さ */
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
 /* ① アイコンと ③ 名前を横に並べる */
 .home-profile {
   display: flex;
