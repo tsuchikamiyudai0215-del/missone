@@ -23,6 +23,19 @@
   border-color: var(--color-main);
 }
 
+.icon-dialog-options .icon-dialog-add {
+  color: var(--color-sub-text);
+}
+
+.icon-dialog-add span {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--color-border);
+}
+
 .icon-dialog-options button:focus-visible {
   outline: 2px solid var(--color-main-dark);
   outline-offset: 2px;
