@@ -15,7 +15,7 @@ export function sendUsers(req, res, status = 200) {
 usersRouter.get('/users', (req, res) => sendUsers(req, res));
 
 // 選べるアイコン(src/components/IconDialog.jsx と合わせる)。空は「名前の1文字目」
-const ICON_PATTERN = /^(\/provided\/human[1-6]\.png\.png)?$/;
+const ICON_PATTERN = /^(\/icons\/(cat|dog|rabbit|bear|penguin|fox)\.svg)?$/;
 
 usersRouter.post('/users/icon', (req, res) => {
   const { icon } = req.body ?? {};
