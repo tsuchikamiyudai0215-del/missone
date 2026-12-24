@@ -15,9 +15,11 @@ registerHooks({
   },
 });
 
-const d = await import('./db.js');
+const d = { ...await import('./db.js') };
 // 専用の台帳になっていなければ、残高を消す前にここで止まる
 if (d.db.location() !== null) throw new Error('本物の data.db につながっています。上の台帳の切り替えを確かめてください。');
+// 機能ごとの data.js を、まとめて d. で呼べるようにする
+for (const name of ['users', 'transfers', 'requests', 'transferLinks', 'splits', 'history']) Object.assign(d, await import(`./${name}/data.js`));
 const { login, requireLogin } = await import('./auth.js');
 const { seedPasswords } = await import('./seed.js');
 

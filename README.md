@@ -59,7 +59,6 @@
 
 ### これから作るもの
 
-
 ## 必要なもの
 
 - [Node.js](https://nodejs.org/) v24(`.nvmrc` に書いてあるバージョン)
@@ -229,8 +228,16 @@ missone/
 ├── vite.config.js             … Vite の設定(基本触らない)
 ├── public/provided/           … 提供画像の置き場(Git に上がらない)
 ├── server/                    … サーバー(バック)                    ⚠️ 共通
-│   ├── index.js                   依頼の受付(API)
-│   ├── db.js                      DB の読み書き・送金の計算
+│   ├── index.js                   入り口。機能ごとの受付につなぐ
+│   ├── db.js                      DB を開く・表を作る
+│   ├── users/                     人・残高・フレンド・銀行・アイコン(どのフォルダーも api.js が受付、data.js が DB の読み書き)
+│   ├── transfers/                 送金。残高を変えるのはここだけ
+│   ├── requests/                  請求と、請求の知らせ
+│   ├── transferLinks/             送金リンク
+│   ├── splits/                    割り勘
+│   ├── history/                   取引履歴と、お金が届いた知らせ
+│   ├── tap.js                     かざして送金
+│   ├── auth.js、passkeys.js       ログイン、顔・指紋
 │   ├── db.test.js                 自動テスト
 │   ├── seed.js                    ダミーデータ
 │   └── reset.js                   ダミーデータに戻す
